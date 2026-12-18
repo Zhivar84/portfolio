@@ -34,7 +34,7 @@ const DB={prepare(sql){
   return {bind(...args){values=args;return this},first(){return q.get(...values)},run(){return {meta:q.run(...values)}}};
 }};
 function mediaPath(key){
-  if(!/^(pdf|zip|image)-[a-f0-9-]{36}$/.test(key))throw Error('Invalid media path');
+  if(!/^(pdf|zip|image|music)-[a-f0-9-]{36}$/.test(key))throw Error('Invalid media path');
   return join(data,'media',key);
 }
 const BUCKET={
@@ -43,12 +43,18 @@ const BUCKET={
     await pipeline(Readable.fromWeb(stream),createWriteStream(file,{flags:'wx'}));
     await writeFile(file+'.mime',opt.httpMetadata.contentType);
   },
-  async get(key){
+  async get(key,{range:headers}){
     const file=mediaPath(key);
     try{
       const {size}=await stat(file);
       const mime=readFileSync(file+'.mime','utf8');
-      return {size,body:Readable.toWeb(createReadStream(file)),writeHttpMetadata:h=>h.set('content-type',mime)};
+      const match=headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
+      let range,options;
+      if(match){
+        const start=Number(match[1]),end=match[2]?Math.min(size-1,Number(match[2])):size-1;
+        if(start<=end){options={start,end};range={offset:start,length:end-start+1}}
+      }
+      return {size,range,body:Readable.toWeb(createReadStream(file,options)),writeHttpMetadata:h=>h.set('content-type',mime)};
     }catch(e){if(e.code==='ENOENT')return null;throw e}
   }
 };
@@ -64,7 +70,7 @@ createServer(async(req,res)=>{
     }
     // Do not accept identity headers sent by a client or proxy.
     const headers=new Headers();
-    for(const key of ['origin','content-type','content-length','x-panel','x-zhivar']){
+    for(const key of ['origin','content-type','content-length','x-panel','x-zhivar','range']){
       if(req.headers[key])headers.set(key,req.headers[key]);
     }
     if(owner){
@@ -80,7 +86,6 @@ createServer(async(req,res)=>{
     }
     const response=await worker.fetch(new Request(url,options),env);
     const outgoing=Object.fromEntries(response.headers);
-    delete outgoing['accept-ranges'];
     res.writeHead(response.status,outgoing);
     if(response.body&&req.method!=='HEAD')await pipeline(Readable.fromWeb(response.body),res);
     else{await response.body?.cancel();res.end()}

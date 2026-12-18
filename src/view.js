@@ -6,12 +6,20 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const boot=JSON.parse(document.getElementById('data').textContent);
 const model=boot.data;
 let publicRevision=boot.revision;
-const preview=window.parent!==window&&new URLSearchParams(location.search).has('preview');
+const scenes={spring:[0,0,555],summer:[1,0,800],autumn:[2,0,945],winter:[3,3,620],rain:[2,2,820]};
+const sceneKey=new URLSearchParams(location.search).get('scene');
+const scene=Object.hasOwn(scenes,sceneKey)?scenes[sceneKey]:null;
+const preview=!!scene||window.parent!==window&&new URLSearchParams(location.search).has('preview');
 let lang=model.language;
 try{const stored=localStorage.getItem('zh-language');if(!preview&&['fa','en'].includes(stored))lang=stored}catch{}
 const state={lang,dark:false,season:2,sky:0,night:0,sunset:0,phase:.68};
 let page='home', chosen=-1, W=840, H=600, D=1, frame=0, active=true;
-let condition=null,previewTime=null,skyOverride=null;
+let condition=null,previewTime=null,skyOverride=null,seasonOverride=null;
+if(scene){
+  [seasonOverride,skyOverride,previewTime]=scene;
+  const exit=document.createElement('a');
+  exit.href='/';exit.className='z-exit';screen.append(exit);
+}
 const pi=Math.PI, sin=Math.sin, cos=Math.cos;
 const seeded=s=>()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
@@ -19,9 +27,11 @@ function mix(a,b,p) {
   const u=rgb(a),v=rgb(b);
   return '#'+u.map((x,i)=>Math.round(x+(v[i]-x)*p).toString(16).padStart(2,'0')).join('');
 }
+let puddles=[];
 function paint(){
   const {dark,season:s,sky:k}=state;
   const winter=s===3, rainy=k===2, cloudy=k!==0;
+  const covered=k===3||winter&&!rainy;
   const palette=[
    ['#8cc8ce','#fff6db','#536d76','#446b65','#789656','#263f3c','#f4c9bb','#bad6d0'],
    ['#79b8d8','#fff2cf','#49748d','#346862','#879636','#163f3e','#b6ba51','#87c3c2'],
@@ -45,6 +55,7 @@ function paint(){
   bank=mix(bank,winter?'#7591ab':mix(bank,'#132435',.76),night);
   ink=mix(ink,'#091922',night);leaf=mix(leaf,'#1a3550',night*(winter?.45:.71));
   water=mix(mix(water,'#e6a692',sunset),'#264657',night);
+  if(rainy){bank=mix(bank,ink,.46);leaf=mix(leaf,ink,.25);water=mix(water,ink,.18)}
   const ctx=land.getContext('2d');
   ctx.setTransform(D,0,0,D,0,0);
   let rand=seeded(25193);
@@ -136,18 +147,60 @@ function paint(){
     for(let i=0;i<=Math.ceil(W);i++)ctx.lineTo(i,f[i]);
     ctx.lineTo(W,yEnd);ctx.closePath();ctx.fillStyle=c;ctx.fill();
   }
-  const peak=contour([[0,270],[.12,226],[.28,326],[.33,308],[.48,386],[.565,372],[.681,293],[.745,317],[.87,231],[.915,252],[1,215]],40);
-  const snow=dark?'#8aa4bf':'#fffbef';
-  ridge(peak,wash(247,Y,[[0,mix(haze,rock,.48)],[1,mix(haze,rock,.05)]]),Y);
-  for(let i=0;i<W;i+=1+Math.floor(rand()*6)){
-    const x=i,y=peak[x], d=(W/2-x)>0?1:-1, long=13+rand()*74;
-    poly([[x,y],[x+d*long*.52,y+long],[x+d*long*.19,y+long*.31],[x+d*5,y+8]],rock,rand()*.1);
-    const limit=(winter?365:287)+rand()*35;
-    if(y<limit){
-      const h=(limit-y)*(.2+.7*rand());
-      poly([[x,y],[x-d*5,peak[Math.min(Math.ceil(W),Math.max(0,x-d*5))]],[x-d*5+d*h*.37,y+h],[x+d*h*.24,y+h*.38],[x+d*h*.56,y+h*.82]],snow,(winter?.56:.3)*rand()+.07);
+  // Render the crags from the same skyline at different depths. The lateral
+  // warp follows gullies downhill, so snowy shelves and cast shadows agree.
+  const snow=mix('#fffdf3','#9ebdd6',night);
+  const far=contour([[0,205],[.055,231],[.192,230],[.23,253],[.282,235],[.38,335],[.52,373],[.57,352],[.672,278],[.717,243],[.747,268],[.82,242],[.94,215],[1,218]],30);
+  const peak=contour([[0,267],[.052,245],[.113,204],[.145,239],[.167,231],[.21,269],[.266,298],[.30,279],[.376,342],[.49,394],[.57,368],[.647,308],[.69,321],[.775,253],[.796,264],[.871,215],[.923,261],[1,193]],26);
+  function massif(f,back){
+    const scale=Math.min(1.65,D,1900/W),w=Math.ceil(W*scale),height=Math.ceil(279*scale);
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=height;
+    const c=canvas.getContext('2d'),im=c.createImageData(w,height),pixels=im.data;
+    const random=seeded(back?713:513),noise=Float32Array.from({length:65536},()=>random()-.5);
+    function n(x,y){
+      const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;
+      const i=(a&255)+((b&255)<<8),j=(i+256)&65535;
+      return (noise[i]*(1-u)+noise[(i+1)&65535]*u)*(1-v)+(noise[j]*(1-u)+noise[(j+1)&65535]*u)*v;
     }
+    const last=Math.ceil(W);
+    function slope(x,r){
+      const i=Math.round(x);
+      return (f[Math.min(last,i+r)]-f[Math.max(0,i-r)])/(2*r);
+    }
+    const shadow=rgb(mix(ink,rock,.46)),light=rgb(mix(rock,mix(haze,'#ffb070',sunset*.64),.8)),
+          glacier=rgb(mix(rock,mix('#b7cde0','#6181aa',night),.7)),sunlit=rgb(mix(snow,'#ffbd8b',sunset*(1-night)*.65)),fog=rgb(haze);
+    const lightDir=phase<.5?-1:1, snowline=back?290:covered?354:winter?329:s===0?288:s===2?254:230;
+    const size=Math.max(.56,Math.min(W/900,1.3));
+    for(let i=0;i<w;i++){
+      const x=i/scale,crest=f[Math.min(last,Math.floor(x))],lean=(x/W-.5)*.8;
+      for(let j=Math.max(0,Math.ceil((crest-171)*scale));j<height;j++){
+        const y=j/scale+171,d=y-crest;
+        const u=x+lean*d+size*(23*n(x/63,y/75)+6*n(x/17,y/18)+2.4*n(x/5,y/6));
+        const v=x+(u-x)*Math.min(d/28,1)*Math.min(1,x/85,(last-x)/85);
+        const grain=n(v*1.1,y*.68),flute=n(v/6,y/25),ledge=n(v/19,y/42);
+        const grade=slope(v,3)*.24+slope(v,11)*.35+slope(v,27)*.41;
+        const facet=grade*.49+ledge*.85+flute*.59+grain*.23;
+        const lighting=clamp(.45-lightDir*facet*(cloudy?.46:.81),.04,1);
+        const patch=snowline-y+ledge*43+flute*27+grain*14-17*Math.abs(facet)+9*sin(v*.067);
+        const cover=clamp((patch+5)/10,0,1)*clamp(1.25-Math.abs(facet)*.48,.08,1);
+        const mist=clamp((back?.53:.1)+(cloudy?.09:0)+(k===4?.18:0)+d*.0026+Math.max(0,y-282)*.0016,.08,.91);
+        const offset=(j*w+i)*4;
+        for(let l=0;l<3;l++){
+          const stone=shadow[l]+(light[l]-shadow[l])*lighting;
+          const ice=glacier[l]+(sunlit[l]-glacier[l])*lighting;
+          pixels[offset+l]=(stone+(ice-stone)*cover)*(1-mist)+fog[l]*mist;
+        }
+        pixels[offset+3]=255;
+      }
+    }
+    c.putImageData(im,0,0);ctx.globalAlpha=1;
+    ctx.drawImage(canvas,0,171,W,279);
   }
+  massif(far,true);
+  for(let i=0;i<8;i++)cloud(rand()*W,280+rand()*65,W*.4,33,haze,.13);
+  massif(peak,false);
+  for(let i=0;i<9;i++)cloud(rand()*W,305+rand()*59,W*.37,32,haze,k===4?.23:.09);
   rand=seeded(110);
   const ranges=[
     [[0,268],[.10,300],[.18,291],[.36,372],[.49,407],[.63,369],[.71,363],[.845,302],[.92,326],[1,267]],
@@ -158,7 +211,7 @@ function paint(){
   const pine=(x,y,h,c,alpha=1,ice=false)=>{
     if(h<2)return;
     const w=h*(.09+rand()*.12);
-    line(x,y,x,y-h,c,Math.max(.42,h*.027),alpha);
+    poly([[x-h*.014,y],[x,y-h*1.03],[x+h*.014,y]],c,alpha);
     const n=h<12?5:h<40?9:16;
     for(let t=0;t<n;t++){
       const u=t/n, v=y-h+h*u*.86;
@@ -166,19 +219,30 @@ function paint(){
         const a=(.2+u)*w*dir*(.52+rand()*.62);
         const dy=h*(.043+rand()*.073);
         poly([[x,v],[x+a*.55,v+dy*.62],[x+a,v+dy],[x+a*.67,v+dy*.9],[x+a*.8,v+dy*1.3],[x,v+dy*.84]],c,alpha);
-        if(ice&&rand()>.36)line(x,v+dy*.35,x+a*.93,v+dy,snow,h*.012,alpha*.66);
+        if(ice&&t%3!==1&&t>0){
+          const tip=v+dy*.95;
+          const b=dy*(.16+.1*sin(x+t*5+dir));
+          poly([[x,v],[x+a*.54,v+dy*.51],[x+a,tip],[x+a*.65,v+dy*.72+b],[x+a*.48,v+dy*.49+b],[x+a*.31,v+dy*.46+b],[x,v+b]],snow,alpha*.86);
+        }
       }
     }
   };
   ranges.forEach((arr,j)=>{
     const f=contour(arr,23-j*4),t=[.38,.56,.69,.84][j];
-    const c=mix(haze,j<2?rock:hills,t);
-    ridge(f,wash(300+j*28,Y,[[0,c],[1,mix(haze,c,.29+j*.15)]]),Y+1);
+    const c=mix(haze,j<2?mix(rock,ink,.48):mix(hills,ink,.33),t);
+    const foggy=k===4||rainy;
+    ridge(f,wash(300+j*28,Y,[[0,c],[1,mix(haze,c,(foggy?.14:.24)+j*.17)]]),Y+1);
     for(let x=0;x<W;x+=rand()*2.9+1){
       const y=f[Math.floor(x)];
       if(j>0) pine(x,y+1.7,1+rand()*(j*2.9+2),c,.58);
     }
-    for(let i=0;i<5;i++)cloud(rand()*W,360+j*19+rand()*42,180+rand()*310,17+rand()*30,haze,.08);
+    for(let i=0;i<8;i++)cloud(rand()*W,355+j*19+rand()*41,130+rand()*340,14+rand()*25,haze,foggy?.17:.067);
+    if(j===0&&covered){
+      for(let i=0;i<W;i+=2){
+        const y=f[i],d=Math.max(0,350-y);
+        line(i,y,i+(i<W/2?1:-1)*d*.21,y+d*rand()*.5,snow,2,.19);
+      }
+    }
   });
   // Lake, streaks of reflected light, and low islands.
   rect(0,Y,W,H-Y,wash(Y,H,[[0,mix(haze,water,.32)],[.42,water],[1,mix(water,ink,.6)]]));
@@ -208,9 +272,9 @@ function paint(){
   // A small timber cabin on the headland.
   const cx=W*(small?.81:.79),cy=465,sc=small?.67:.86;
   ctx.save();ctx.translate(cx,cy);ctx.scale(sc,sc);
-  const roof=winter?snow:dark?'#57383a':'#b8522f',wood=dark?'#382b2b':'#e9cda3',lit=dark?'#ffcd74':'#ffc263';
-  for(let j=0;j<12;j++)pine(38+rand()*107,12,38+rand()*55,ink,.84,winter);
-  for(let j=0;j<5;j++)pine(-58+rand()*25,6,21+rand()*26,ink,.9,winter);
+  const roof=covered?snow:dark?'#57383a':'#b8522f',wood=dark?'#382b2b':'#e9cda3',lit=dark?'#ffcd74':'#ffc263';
+  for(let j=0;j<12;j++)pine(38+rand()*107,12,38+rand()*55,ink,.84,covered);
+  for(let j=0;j<5;j++)pine(-58+rand()*25,6,21+rand()*26,ink,.9,covered);
   rect(10,-47,6,19,ink);rect(9,-48,8,3,ink);
   rect(-32,-23,65,25,wood);poly([[-32,-23],[-17,-41],[0,-23]],wood);
   rect(-1,-23,34,25,mix(wood,ink,.35));
@@ -223,51 +287,121 @@ function paint(){
   for(let i=0;i<38;i++)rect(-33+rand()*66,9+rand()*29,rand()*10,1,i%2===0?roof:lit,.37*rand());
   ctx.restore();
   // Close shore with overlapping conifers, stippled deciduous leaves and grasses.
-  function broadleaf(x,y,h){
-    const crown=mix(bank,leaf,.63);
-    line(x,y,x-2,y-h,ink,h*.043,.97);
-    for(let j=0;j<12;j++){
-      const dx=(rand()-.5)*h*.7,v=y-h*(.54+.44*rand());
-      line(x,y-h*.34,x+dx,v,ink,h*.015,.93);
-      if(winter){line(x+dx*.61,v+h*.12,x+dx*1.29,v-h*.12,ink,h*.008);continue}
-      const z=h*(.067+rand()*.12);
-      oval(x+dx,v,z,z*1.4,j%2?bank:crown,.94);
-      for(let i=0;i<90;i++){
-        const a=rand()*pi*2,r=Math.sqrt(rand())*z*1.26;
-        const ox=cos(a)*r,oy=sin(a)*r*1.44;
-        oval(x+dx+ox,v+oy,h*(.006+rand()*.03),h*.019,rand()<(oy<0?.66:.25)?leaf:bank,.42+rand()*.57,a);
+  function broadleaf(x,y,h,index){
+    const treeRand=seeded(500+index*159);
+    const tones=[['#c47772','#f5b1aa','#fff2dd'],['#355431','#65943f','#b1c659'],['#913820','#e17723','#ffcc54'],['#695448','#8d7863','#dddad0']][s];
+    const colors=tones.map(t=>mix(mix(t,ink,rainy?.26:.02),ink,night*.6));
+    const bark=mix(ink,'#79503a',.26);
+    function branch(x,y,len,a,l){
+      const X=x+sin(a)*len,Y=y-cos(a)*len;
+      line(x,y,X,Y,bark,Math.max(.5,h*.0105*l),.98);
+      if(covered&&Math.abs(a)>.28)line(x,y-1.1,X,Y-1.1,snow,.52*l,.94);
+      if(l>1){
+        const skew=(treeRand()-.5)*.24;
+        branch(X,Y,len*(.68+treeRand()*.15),a*.82+skew-.37,l-1);
+        branch(X,Y,len*(.64+treeRand()*.2),a*.84+skew+.45,l-1);
+        return;
+      }
+      if(winter||k===3)return;
+      const r=h*(.055+.065*treeRand());
+      const tint=Math.floor(treeRand()*2);
+      oval(X,Y,r,r*.91,colors[tint],.85);
+      for(let j=0;j<52;j++){
+        const turn=treeRand()*2*pi,radius=Math.sqrt(treeRand())*r*1.27;
+        const dy=radius*sin(turn);
+        const color=colors[treeRand()<(dy<0?.65:.12)?2:tint];
+        oval(X+radius*cos(turn),Y+dy,h*(.009+.017*treeRand()),h*.014,color,.55+.44*treeRand(),turn);
       }
     }
+    branch(x,y,h*.33,-.03,6);
   }
+  rand=seeded(351);
   const left=contour([[0,442],[.12,465],[.20,490],[.31,508],[.41,513],[.49,528],[.61,552],[.68,573],[1,652]],9);
   const right=contour([[0,687],[.23,620],[.4,583],[.59,558],[.73,530],[.86,512],[1,473]],11);
-  const landBase=winter?mix(bank,ink,.35):mix(bank,ink,.52);
+  const landBase=covered?mix(snow,ink,.23):mix(bank,ink,.52);
   ridge(left,landBase,H+70);
   for(let i=0;i<W*.47;i+=3+rand()*6){
     const h=(.52-i/W)*76;
-    pine(i,left[Math.floor(i)]+4,rand()*h+3,mix(ink,hills,rand()*.53),1,winter);
+    pine(i,left[Math.floor(i)]+4,rand()*h+3,mix(ink,hills,rand()*.53),1,covered);
   }
   const at=(f,h,o=3)=>[W*f,left[Math.round(W*f)]+o,h*(small?.76:1)];
-  for(let [f,h] of [[.01,126],[.055,153],[.095,118],[.12,67],[.18,62],[.23,37]])pine(...at(f,h),ink,1,winter);
-  broadleaf(...at(.153,91));broadleaf(...at(.265,55));
+  for(let [f,h] of [[.01,126],[.055,153],[.095,118],[.12,67],[.18,62],[.23,37]])pine(...at(f,h),ink,1,covered);
+  broadleaf(...at(.153,105),1);broadleaf(...at(.265,65),2);
+  broadleaf(...at(.338,42),3);
   ridge(right,landBase,H+100);
-  for(let i=W*.71;i<W;i+=4+rand()*5)pine(i,right[Math.floor(i)]+5,(rand()*.8+.27)*(i/W-.67)*148,mix(ink,hills,rand()*.4),1,winter);
-  for(let [f,h] of [[.93,133],[.975,167],[.889,89],[.854,66]])pine(W*f,right[Math.round(W*f)]+6,h*(small?.73:1),ink,1,winter);
-  broadleaf(W*.97,531,78);
+  for(let i=W*.71;i<W;i+=4+rand()*5)pine(i,right[Math.floor(i)]+5,(rand()*.8+.27)*(i/W-.67)*148,mix(ink,hills,rand()*.4),1,covered);
+  for(let [f,h] of [[.93,133],[.975,167],[.889,89],[.854,66]])pine(W*f,right[Math.round(W*f)]+6,h*(small?.73:1),ink,1,covered);
+  broadleaf(W*.97,528,100,4);
+  broadleaf(W*.852,right[Math.round(W*.852)]+4,small?34:73,5);
+  rand=seeded(402);
   const floor=contour([[0,473],[.15,497],[.345,518],[.49,554],[.6,570],[.73,557],[.85,532],[1,503]],10);
-  ridge(floor,wash(489,601,[[0,bank],[1,winter?mix(ink,bank,.55):ink]]),H+60);
-  for(let j=0;j<1900;j++){
+  const soil=mix(bank,ink,rainy?.65:.12);
+  const frostShadow=mix(snow,mix(hills,'#7391ae',.57),.47);
+  ridge(floor,covered?wash(481,611,[[0,snow],[.6,frostShadow],[1,mix(frostShadow,ink,.29)]]):wash(489,601,[[0,soil],[1,mix(soil,ink,.78)]]),H+60);
+  rand=seeded(72);
+  for(let j=0;j<1800;j++){
     const x=rand()*W,y=Math.min(left[Math.floor(x)],right[Math.floor(x)]);
-    const h=(.15+.85*rand())*(winter?2:7);
-    line(x,y+3,x+h*.5,y-h,rand()>.37?landBase:bank,.4+rand(),.76);
-    if(rand()>.89)oval(x+h*.5,y-h,1.3,.74,leaf,.72);
+    const h=(.15+.85*rand())*(covered?2.5:7);
+    line(x,y+3,x+h*.5,y-h,covered?snow:rand()>.37?landBase:bank,.4+rand(),.76);
+    if(rand()>.89)oval(x+h*.5,y-h,1.3,.74,covered?snow:leaf,.72);
   }
-  for(let j=0;j<3800;j++){
-    const x=rand()*W,y=floor[Math.floor(x)]+rand()*133;
-    if(y>602)continue;
-    const l=rand()*(2+(y-460)*.033), c=rand()>.44?ink:leaf;
-    line(x,y,x+rand()*l,y-l*rand(),c,.4+rand()*1.3,rand()*.54);
-    if(rand()>.95)oval(x,y,1+rand()*2.8,1.1,leaf,.77);
+  if(covered){
+    // Blue hollows below rounded drifts, with bright windblown crests.
+    rand=seeded(804);
+    for(let i=0;i<42;i++){
+      const x=rand()*W,y=floor[Math.floor(x)]+6+rand()*65;
+      const radius=9+rand()*62;
+      ctx.save();ctx.translate(x,y);ctx.rotate((rand()-.5)*.24);ctx.scale(1,.17);
+      glow(0,0,radius,frostShadow,.46);
+      glow(0,-29,radius,snow,.62);
+      ctx.restore();
+    }
+    for(let i=0;i<870;i++){
+      const x=rand()*W,y=floor[Math.floor(x)]+rand()*90;
+      if(rand()<.09)line(x,y,x-1,y-2-rand()*6,ink,.7,.5);
+      else oval(x,y,rand()*2,.65,snow,.64);
+    }
+  }else{
+    rand=seeded(1034);
+    for(let j=0;j<3800;j++){
+      const x=rand()*W,y=floor[Math.floor(x)]+rand()*133;
+      if(y>602)continue;
+      const l=rand()*(2+(y-460)*.033), c=rand()>.44?ink:leaf;
+      line(x,y,x+rand()*l,y-l*rand(),c,.4+rand()*1.3,rand()*(rainy?.22:.54));
+      if(rand()>.95)oval(x,y,1+rand()*2.8,1.1,leaf,rainy?.35:.77);
+    }
+    if(s===2||s===0)for(let i=0;i<260;i++){
+      const x=rand()*W,y=floor[Math.floor(x)]+rand()*68;
+      const tint=s===2?(rand()>.5?'#b84217':'#ed9723'):'#ffd0c2';
+      oval(x,y,1.7+rand()*2.9,1.17,mix(tint,ink,night*.65),.74,rand()*1.5-.75);
+    }
+  }
+  puddles=[];
+  if(rainy){
+    rand=seeded(282);
+    for(const [f,offset,span] of [[.096,29,.061],[.172,42,.038],[.308,27,.10],[.456,30,.055],[.795,24,.073],[.918,19,.044]]){
+      const x=W*f,y=floor[Math.floor(x)]+offset,r=span*W,h=3+r*.044;
+      const gleam=mix(haze,water,.21);
+      puddles.push({x,y,r,h});
+      ctx.save();ctx.beginPath();
+      for(let j=0;j<70;j++){
+        const a=j*2*pi/70,q=.93+rand()*.23+.09*sin(7*a);
+        ctx.lineTo(x+r*q*cos(a),y+h*sin(a)*q+.036*r*sin(4*a));
+      }
+      ctx.closePath();ctx.clip();
+      const depth=mix(ink,water,.4);
+      rect(x-r*1.3,y-h*2,r*2.6,4*h,wash(y-h,y+h,[[0,depth],[.73,gleam],[1,water]]),.92);
+      for(let j=0;j<80;j++){
+        const dx=(rand()-.5)*r*2;
+        rect(x+dx,y-h*2,r*.018,h*(1.9+rand()*1.5),ink,.1+rand()*.45);
+        rect(x+dx,y-h+rand()*h*2,rand()*r*.36,.63,rand()>.5?ink:pale,.28);
+      }
+      ctx.restore();
+    }
+    for(let i=0;i<580;i++){
+      const x=rand()*W,y=floor[Math.floor(x)]+rand()*65;
+      rect(x,y,.4+rand()*4,.65,haze,.52*rand());
+    }
   }
   ctx.globalAlpha=1;
   const seed=seeded(618),noise=document.createElement('canvas');noise.width=noise.height=180;
@@ -291,6 +425,14 @@ function atmosphere(t) {
     for(let i=0;i<20;i++){
       const [x,y,a]=dots[i],m=(a+t*1.35)%1;
       ctx.globalAlpha=(1-m)*.55;ctx.beginPath();ctx.ellipse(W*(.32+x*.41),467+y*35,m*12,m*2,0,0,2*pi);ctx.stroke();
+    }
+    for(let i=0;i<puddles.length;i++){
+      const {x,y,r,h}=puddles[i];
+      for(let j=0;j<3;j++){
+        const [u,v,a]=dots[50+i*3+j],m=(t*(1.45+a)+u)%1;
+        ctx.globalAlpha=(1-m)*.74;ctx.lineWidth=.62;ctx.beginPath();
+        ctx.ellipse(x+r*(u-.5),y+h*(v-.5),m*Math.min(11,r*.34),m*1.5,0,0,2*pi);ctx.stroke();
+      }
     }
   }else{
     const snow=k===3, count=snow?141:s===0?19:s===2?13:0;
@@ -386,6 +528,8 @@ const seasons=()=>tr(['بهار','تابستان','پاییز','زمستان'],[
 const weather=()=>tr(['صاف','ابری','بارانی','برفی','مه‌آلود'],['Clear','Cloudy','Rainy','Snowy','Foggy']);
 import {solarTimes,skyName} from '/weather.js';
 import {channels,destination} from '/contacts.js';
+import {soundtrack,scheduledPlayer} from '/sound.js';
+const updatePlayer=!preview&&model.music==='schedule'&&model.volume>0?scheduledPlayer(model):null;
 const time=$('time'),dateLabel=$('.z-calendar span');
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
 let localClock,localDate,cityDate;
@@ -434,13 +578,16 @@ function tick(force=false){
   time.textContent=localClock.format(now);
   const displayDate=model.date?new Date(model.date+'T12:00:00Z'):now;
   dateLabel.textContent=model.date?new Intl.DateTimeFormat(tr('fa-IR','en-GB'),{calendar:'gregory',timeZone:'UTC',day:'numeric',month:monthStyle(),year:'numeric'}).format(displayDate):localDate.format(now);
-  const key=[Math.floor(+now/60000),p.day,state.sky,model.city.lat,model.city.lon,model.city.tz].join('/');
+  if(scene)dateLabel.textContent=seasons()[seasonOverride];
+  const key=[Math.floor(+now/60000),p.day,state.sky,seasonOverride,model.city.lat,model.city.lon,model.city.tz].join('/');
   if(paintKey!==key){
     paintKey=key;
     Object.assign(state,lightAt(now,p));
+    if(seasonOverride!==null)state.season=seasonOverride;
     root.dataset.dark=state.dark;
     if(canvasSize)queuePaint();
   }else if(!force)return;
+  if(updatePlayer)updatePlayer(solarTimes(model.city,condition,now),skyName(condition));
   const v=condition?.temp;
   const sky=state.sky;
   if(opened?.panel.id==='forecast'){
@@ -493,7 +640,7 @@ async function loadWeather(){
   }
   state.sky=skyOverride??forecastMode(condition);tick(true);
 }
-if(preview){
+if(preview&&!scene){
   window.addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='landscape')return;
     const cfg=e.data;
@@ -502,6 +649,7 @@ if(preview){
     if(cfg.weather?.place===model.city.lat+','+model.city.lon)condition=cfg.weather;
     previewTime=cfg.time;
     skyOverride=cfg.sky;
+    seasonOverride=cfg.season??null;
     model.fa=cfg.fa||model.fa;model.en=cfg.en||model.en;
     if(cfg.lang)state.lang=cfg.lang;
     if(cfg.contact)model.contact=cfg.contact;
@@ -761,6 +909,7 @@ function controls(){
   $('.z-lang').lang=tr('en','fa');
   $('.z-lang').textContent=tr('EN','فا');
   $('.z-lang').setAttribute('aria-label',tr('English','فارسی'));
+  if(scene)$('.z-exit').textContent=tr('خروج از پیش‌نمایش','Exit preview');
   const contact=$('.z-contact');
   contact.hidden=!Object.values(model.contact).some(f=>f.show&&f.value);
   contact.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+channels.email[3]+'</svg>';
@@ -797,7 +946,7 @@ $('.z-lang').onclick=async()=>{
   }finally{switching=false}
 };
 condition=boot.weather||{unavailable:true};
-state.sky=forecastMode(condition);
+state.sky=skyOverride??forecastMode(condition);
 controls();navigate();size();playFrames();
 new ResizeObserver(()=>{
   fit();clearTimeout(resizeTimer);
@@ -808,5 +957,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if
 motion.addEventListener('change',playFrames);
 setInterval(()=>{
   if(!document.hidden)tick();
+  else if(updatePlayer)updatePlayer(solarTimes(model.city,condition),skyName(condition));
 },5000);
 if(!preview){if(!boot.weather)loadWeather();setInterval(()=>{if(!document.hidden)loadWeather()},60000)}
+if(!preview&&model.music!=='schedule')soundtrack(model);

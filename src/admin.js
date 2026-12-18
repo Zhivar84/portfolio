@@ -1,3 +1,5 @@
+import {soundtrack,matchRule} from '/sound.js';
+import {solarTimes,skyName} from '/weather.js';
 import {channels} from '/contacts.js';
 const $=s=>document.querySelector(s);
 const {setup}=JSON.parse($('#data').textContent);
@@ -40,7 +42,9 @@ async function post(endpoint,body,type){
   const value=await res.json();if(!res.ok)throw Error(value.error||'ذخیره انجام نشد.');return value;
 }
 let nextRoute=null,previewLang=null;
+let stop=null;
 function showPane(name){
+  if(stop)stopMusic();
   nextRoute=name==='profile'?'/about':name==='interests'?'/interests':name==='works'?'/work':'/';
   preview();
 
@@ -124,7 +128,8 @@ function preview(){
     const minute=+$('#clock').value;
     $('#hour').textContent=[Math.floor(minute/60),minute%60].map(v=>String(v).padStart(2,'0')).join(':');
 
-    frame.contentWindow?.postMessage({type:'landscape',city,weather,route:nextRoute,lang:previewLang,bio:draft.bio,interests:draft.interests,contact:draft.contact,date:draft.date||'',fa:draft.fa,en:draft.en,time:manual?minute:null,sky:$('#sky').value===''?null:+$('#sky').value},location.origin);
+    audioStatus();
+    frame.contentWindow?.postMessage({type:'landscape',season:$('#season').value===''?null:+$('#season').value,city,weather,route:nextRoute,lang:previewLang,bio:draft.bio,interests:draft.interests,contact:draft.contact,date:draft.date||'',fa:draft.fa,en:draft.en,time:manual?minute:null,sky:$('#sky').value===''?null:+$('#sky').value},location.origin);
     nextRoute=previewLang=null;
   },36);
 }
@@ -133,8 +138,8 @@ frame.onload=()=>{
   nextRoute=pane==='profile'?'/about':pane==='interests'?'/interests':pane==='works'?'/work':'/';previewLang=draft.language;preview();
 };frame.src=frame.dataset.src;
 $('#clock').oninput=()=>{manual=true;preview()};
-$('#sky').onchange=preview;
-$('#reset').onclick=()=>{manual=false;$('#sky').value='';report();preview()};
+$('#sky').onchange=$('#season').onchange=preview;
+$('#reset').onclick=()=>{manual=false;$('#season').value=$('#sky').value='';report();preview()};
 $('#lookup').onsubmit=async e=>{
   e.preventDefault();const q=$('#query').value.trim().toLowerCase();
   if(q.length<2){warn('حداقل دو حرف از نام شهر رو بنویس.',true);return}
@@ -152,7 +157,7 @@ $('#lookup').onsubmit=async e=>{
     const b=document.createElement('button');b.type='button';
     const main=document.createElement('span'),small=document.createElement('small');
     main.textContent=c.fa===c.en?c.fa:c.fa+' · '+c.en;small.textContent=c.region||c.tz; b.append(main,small);
-    b.onclick=()=>{loadCity(c);manual=false;$('#sky').value='';report();results.replaceChildren();$('#query').value='';changed();preview()};
+    b.onclick=()=>{loadCity(c);manual=false;$('#season').value=$('#sky').value='';report();results.replaceChildren();$('#query').value='';changed();preview()};
     results.append(b);
   }
 };
@@ -198,6 +203,57 @@ for(const [key,[name,,hint]] of Object.entries(channels)){
   box.onchange=()=>{current.show=box.checked;changed();preview()};
   row.append(label,toggle);$('#channels').append(row);
 }
+function stopMusic(){
+  if(stop)stop();stop=null;
+  $('#listen').textContent='شنیدن آهنگ';
+  document.querySelectorAll('#tracks .test').forEach(b=>b.textContent='پخش');
+}
+function testSound(b,config){
+  const already=b.dataset.playing==='true';
+  if(!already&&!config.volume)return warn('برای شنیدن آهنگ، بلندی صدا رو بیشتر کن.');
+  stopMusic();
+  if(already){audioStatus();return}
+  const end=soundtrack(config);stop=()=>{end();b.dataset.playing='false'};
+  b.dataset.playing='true';b.textContent='توقف';
+}
+function plannedTrack(){
+  const mode=draft.music;
+  if(mode==='off'||mode==='piano')return null;
+  let key=draft.track;
+  if(mode==='schedule'){
+    const times=solarTimes(draft.city,weather);
+    if(manual)times.minute=+$('#clock').value;
+    const sky=$('#sky').value;
+    const rule=matchRule(draft.rules,times,sky===''?skyName(weather):['sun','cloud','rain','snow','fog'][+sky]);
+    key=rule?.tracks[0];
+    const label=rule?.name||'بازهٔ فعال';
+    $('#playing').textContent=rule?label+' · '+(draft.library.find(t=>t.key===key)?.name||'')+(rule.shuffle?' (پخش تصادفی)':''):'برای این ساعت و هوا آهنگی انتخاب نشده.';
+  }
+  return draft.library.find(t=>t.key===key);
+}
+function audioStatus(){
+  $('#playing').textContent='';
+  const t=plannedTrack();
+  $('#listen').disabled=!stop&&(draft.volume===0||draft.music!=='piano'&&!t);
+}
+function updateAudio(){
+  $('#music').value=draft.music;
+  $('#volume').value=draft.volume;
+  $('#level').textContent=draft.volume+'٪';
+  $('#audioTest').hidden=draft.music==='off';
+  $('#single').hidden=draft.music!=='track';
+  $('#schedule').hidden=draft.music!=='schedule';
+  $('#singleTrack').replaceChildren(...draft.library.map(t=>new Option(t.name,t.key)));
+  $('#singleTrack').value=draft.track;
+  audioStatus();
+}
+$('#music').onchange=e=>{stopMusic();draft.music=e.target.value;changed();updateAudio()};
+$('#volume').oninput=e=>{stopMusic();draft.volume=+e.target.value;changed();updateAudio()};
+$('#singleTrack').onchange=e=>{stopMusic();draft.track=e.target.value;changed();audioStatus()};
+$('#listen').onclick=()=>{
+  const track=plannedTrack();
+  testSound($('#listen'),track?{music:'track',track:track.key,volume:draft.volume*track.volume/100}:draft);
+};
 async function upload(file,kind){
   const limit=(kind==='image'?6:20)*1024*1024;
   if(!file||!file.size||file.size>limit)throw Error('حجم فایل باید حداکثر '+limit/1024/1024+' مگابایت باشه.');
@@ -205,6 +261,9 @@ async function upload(file,kind){
   if(kind==='doc'){
     if(!/\.(zip|pdf)$/i.test(file.name))throw Error('فایل باید از نوع PDF یا ZIP باشه.');
     type=/\.zip$/i.test(file.name)?'application/zip':'application/pdf';
+  }else if(kind==='music'){
+    if(!type&&/\.mp3$/i.test(file.name))type='audio/mpeg';
+    if(!type?.startsWith('audio/'))throw Error('یک فایل صوتی انتخاب کن.');
   }else if(!type?.startsWith('image/'))throw Error('یک تصویر انتخاب کن.');
   pending++;busy();warn('در حال بارگذاری…');
   try{
@@ -227,6 +286,42 @@ function imageField(item,key,input,img,clear){
   clear.onclick=()=>{item[key]='';changed();draw();preview()};
 }
 imageField(draft.bio,'photo',$('#avatar'),$('#photo'),$('#noAvatar'));
+function listTracks(){
+  const box=$('#tracks');box.replaceChildren();
+  for(const track of draft.library){
+    const row=node('article'),line=node('div','','line'),name=node('input');
+    name.type='text';name.value=track.name;name.dir='auto';name.maxLength=190;name.setAttribute('aria-label','نام آهنگ');
+    name.oninput=()=>{track.name=name.value.trim();changed();updateAudio();listRules()};
+    const test=button('پخش',()=>testSound(test,{music:'track',track:track.key,volume:track.volume*draft.volume/100}),'test');
+    const remove=button('حذف',()=>{
+      if(!confirm('آهنگ از کتابخانه و همهٔ بازه‌ها برداشته بشه؟'))return;
+      stopMusic();
+      draft.library=draft.library.filter(t=>t!==track);
+      for(const r of draft.rules)r.tracks=r.tracks.filter(k=>k!==track.key);
+      if(draft.track===track.key)draft.track=draft.library[0]?.key||'';
+      if(!draft.track&&draft.music==='track')draft.music='off';
+      changed();listTracks();listRules();updateAudio();
+    },'remove');
+    line.append(name,test,remove);
+    const set=node('label','','track-volume'),range=node('input'),value=node('output',track.volume+'٪');
+    range.type='range';range.dir='ltr';range.value=track.volume;range.setAttribute('aria-label','بلندی صدای '+track.name);
+    range.oninput=()=>{stopMusic();track.volume=+range.value;value.textContent=range.value+'٪';changed()};
+    set.append(range,value);row.append(line,set);box.append(row);
+  }
+}
+$('#track').onchange=async e=>{
+  const field=e.target,files=[...field.files];if(!files.length)return;
+  stopMusic();field.disabled=true;
+  try{
+    for(const f of files){
+      if(draft.library.length>=80)throw Error('حداکثر ۸۰ آهنگ قابل ذخیره است.');
+      const key=await upload(f,'music');
+      draft.library.push({key,name:f.name.slice(0,190),volume:100});
+      if(!draft.track)draft.track=key;
+    }
+  }catch(err){warn(err.message,true)}
+  finally{field.disabled=false;field.value='';listTracks();listRules();updateAudio()}
+};
 function order(el,arr,i,refresh,what){
   const find=s=>el.querySelector(s);
   const move=d=>{const [item]=arr.splice(i,1);arr.splice(i+d,0,item);changed();refresh()};
@@ -234,6 +329,49 @@ function order(el,arr,i,refresh,what){
   find('.up').onclick=()=>move(-1);find('.down').onclick=()=>move(1);
   find('.remove').onclick=()=>{if(confirm('این '+what+' رو از فهرست بردارم؟')){arr.splice(i,1);changed();refresh()}};
 }
+function listRules(){
+  const list=$('#rules');list.replaceChildren();
+  draft.rules.forEach((r,i)=>{
+    const el=$('#rule').content.firstElementChild.cloneNode(true);
+    const find=s=>el.querySelector(s);
+    find('b').textContent='بازهٔ '+(i+1).toLocaleString('fa');
+    const update=()=>{stopMusic();changed();audioStatus()};
+    for(const key of ['from','to']){
+      const selector=find('.'+key),clock=find('.'+key+'Time');
+      selector.value=['sunrise','sunset'].includes(r[key])?r[key]:'fixed';
+      clock.hidden=selector.value!=='fixed';
+      clock.value=clock.hidden?(key==='from'?'06:00':'18:00'):r[key];
+      clock.oninput=()=>{r[key]=clock.value;update()};
+      selector.onchange=()=>{clock.hidden=selector.value!=='fixed';r[key]=clock.hidden?selector.value:clock.value;update()};
+    }
+    find('.name').value=r.name;find('.name').oninput=e=>{r.name=e.target.value.trim();update()};
+    find('.weather').value=r.weather;find('.weather').onchange=e=>{r.weather=e.target.value;update()};
+    find('.shuffle').checked=r.shuffle;find('.shuffle').onchange=e=>{r.shuffle=e.target.checked;update()};
+    const choices=find('.choices');
+    choices.append(node('small',draft.library.length?'آهنگ‌ها رو به ترتیب دلخواه تیک بزن.':'اول یک آهنگ به کتابخانه اضافه کن.'));
+    for(const t of draft.library){
+      const label=node('label','','check'),box=node('input'),info=node('bdi');
+      box.type='checkbox';box.checked=r.tracks.includes(t.key);
+      const number=()=>{const n=r.tracks.indexOf(t.key);info.textContent=(n<0?'':(n+1).toLocaleString('fa')+' · ')+t.name};
+      number();choices.addEventListener('number',number);
+      box.onchange=()=>{
+        if(box.checked)r.tracks.push(t.key);else r.tracks=r.tracks.filter(k=>k!==t.key);
+        choices.dispatchEvent(new Event('number'));update();
+      };
+      label.append(box,info);choices.append(label);
+    }
+    order(el,draft.rules,i,()=>{listRules();audioStatus()},'بازه');
+    list.append(el);
+  });
+  audioStatus();
+}
+$('#addRule').onclick=()=>{
+  if(draft.rules.length>=40)return warn('حداکثر ۴۰ بازه می‌تونی داشته باشی.',true);
+  const [name,from,to]=[['صبح','sunrise','12:00'],['ظهر','12:00','16:00'],['عصر','16:00','sunset'],['شب','sunset','sunrise']][draft.rules.length]||['','00:00','00:00'];
+  draft.rules.push({name,from,to,weather:'any',tracks:[],shuffle:false});
+  changed();listRules();$('#rules article:last-child .name').focus();
+};
+listTracks();listRules();updateAudio();
 $('#clearCv').hidden=!draft.bio.cv;
 $('#clearCv').onclick=()=>{draft.bio.cv='';$('#clearCv').hidden=true;changed();preview()};
 $('#cv').onchange=async e=>{
@@ -317,6 +455,12 @@ $('#save').onclick=async()=>{
   if(!draft.city.fa||!draft.city.en||!Number.isFinite(draft.city.lat)||!Number.isFinite(draft.city.lon)||Math.abs(draft.city.lat)>90||Math.abs(draft.city.lon)>180){showPane('location');warn('نام و مختصات شهر رو بررسی کن.',true);return}
   if(draft.interests.some(i=>!i.fa&&!i.en)){showPane('interests');warn('برای هر علاقه دست‌کم یک عنوان بنویس.',true);return}
   if(draft.works.some(w=>!w.fa&&!w.en)){showPane('works');warn('برای هر کار دست‌کم یک عنوان بنویس.',true);return}
+  if(draft.music==='track'&&!draft.track){showPane('audio');warn('اول فایل آهنگ رو انتخاب کن.',true);return}
+  if(draft.library.some(t=>!t.name)){showPane('audio');warn('برای هر آهنگ یک نام بنویس.',true);return}
+  if(draft.rules.some(r=>!r.from||!r.to||!r.tracks.length)||draft.music==='schedule'&&!draft.rules.length){
+    showPane('audio');$('#schedule').hidden=false;warn('ساعت شروع، پایان و آهنگ هر بازه رو مشخص کن یا بازهٔ خالی رو بردار.',true);return
+  }
+  draft.trackName=draft.library.find(t=>t.key===draft.track)?.name||'';
   saving=true;busy();const body=JSON.stringify(cfg);
   try{
     const value=await post('save',body,'application/json');

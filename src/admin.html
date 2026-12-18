@@ -25,7 +25,7 @@
 </header>
 <main hidden>
   <section class="editor">
-    <nav aria-label="بخش‌های مدیریت"><button data-id="location" aria-pressed="true">منظره</button><button data-id="profile">معرفی</button><button data-id="interests">علایق</button><button data-id="contact">ارتباط</button><button data-id="works">کارها</button><button data-id="settings">تنظیمات</button></nav>
+    <nav aria-label="بخش‌های مدیریت"><button data-id="location" aria-pressed="true">منظره</button><button data-id="profile">معرفی</button><button data-id="interests">علایق</button><button data-id="contact">ارتباط</button><button data-id="works">کارها</button><button data-id="audio">موسیقی</button><button data-id="settings">تنظیمات</button></nav>
     <div id="location" class="pane">
       <h1>شهر و ساعت</h1>
       <form id="lookup"><label for="query">جست‌وجوی شهر</label><div class="line"><input type="search" dir="auto" id="query" placeholder="مثلاً شیراز یا Paris" autocomplete="off" maxlength="75"><button type="submit">جست‌وجو</button></div></form>
@@ -77,6 +77,29 @@
       <div class="line"><h1>علایق پژوهشی</h1><button id="newInterest">افزودن علاقه</button></div>
       <div id="topics"></div>
     </div>
+    <div id="audio" class="pane" hidden>
+      <h1>موسیقی پس‌زمینه</h1>
+      <label>شیوهٔ پخش<select id="music"><option value="piano">پیانوی آرام</option><option value="track">تکرار یک آهنگ</option><option value="schedule">بر اساس ساعت و هوا</option><option value="off">بدون موسیقی</option></select></label>
+      <div id="audioTest">
+        <label for="volume">بلندی صدای اصلی <output id="level"></output></label><input type="range" id="volume" dir="ltr" min="0" max="100">
+        <label id="single" hidden>انتخاب آهنگ<select id="singleTrack"></select></label>
+        <p class="hint" id="playing"></p>
+        <button id="listen">شنیدن آهنگ</button>
+      </div>
+      <div id="fileArea">
+        <h2>کتابخانه</h2>
+        <label class="upload"><input type="file" multiple id="track" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac,audio/webm,.m4a"><span>افزودن آهنگ‌ها</span></label>
+        <small>هر فایل تا ۲۰ مگابایت، ترجیحاً MP3. می‌تونی چند فایل با هم انتخاب کنی.</small>
+        <div id="tracks"></div>
+      </div>
+      <section id="schedule" hidden>
+        <div class="line"><h2>بازه‌های پخش</h2><button id="addRule">افزودن بازه</button></div>
+        <p class="hint">همهٔ ساعت‌ها به وقت شهر انتخابی هستن. ساعت پایان می‌تونه روز بعد باشه. شروع و پایان یکسان یعنی تمام روز.</p>
+        <p class="hint">اولویت با هوای مشخص و بعد اولین بازهٔ منطبقه. بیرون از بازه‌ها موسیقی پخش نمی‌شه.</p>
+        <div id="rules"></div>
+      </section>
+      <p class="hint">اگر مرورگر جلوی پخش خودکار رو بگیره، آهنگ با اولین لمس یا کلیک شروع می‌شه.</p>
+    </div>
     <div id="works" class="pane" hidden>
       <div class="line"><h1>کارهای من</h1><button id="new">افزودن کار</button></div>
       <p class="hint">یک عنوان برای شروع کافیه. کارهای برگزیده اول فهرست می‌آن. پیش‌نویس‌ها فقط همین‌جا دیده می‌شن.</p>
@@ -84,10 +107,11 @@
     </div>
   </section>
   <aside>
-    <div class="line"><h2>پیش‌نمایش</h2><button id="reset">زمان و هوای واقعی</button></div>
+    <div class="line"><h2>پیش‌نمایش</h2><button id="reset">بازگشت به حالت واقعی</button></div>
     <div class="frame"><iframe title="پیش‌نمایش صفحهٔ ژیوار" data-src="/?preview" allow="autoplay 'none'"></iframe></div>
-    <div class="scrub"><output id="hour" dir="ltr"></output><input aria-label="ساعت پیش‌نمایش" type="range" min="0" max="1439" step="1" dir="ltr" id="clock"><select id="sky" aria-label="وضعیت هوا"><option value="">هوای واقعی</option><option value="0">صاف</option><option value="1">ابری</option><option value="2">بارانی</option><option value="3">برفی</option><option value="4">مه‌آلود</option></select></div>
-    <p class="hint">با جابه‌جایی نوار، یک شبانه‌روز رو ببین. ساعت و هوای آزمایشی ذخیره نمی‌شن.</p>
+    <div class="scrub"><output id="hour" dir="ltr"></output><input aria-label="ساعت پیش‌نمایش" type="range" min="0" max="1439" step="1" dir="ltr" id="clock"></div>
+    <div class="season-row"><select id="season" aria-label="فصل پیش‌نمایش"><option value="">فصل واقعی</option><option value="0">بهار</option><option value="1">تابستان</option><option value="2">پاییز</option><option value="3">زمستان</option></select><select id="sky" aria-label="وضعیت هوا"><option value="">هوای واقعی</option><option value="0">صاف</option><option value="1">ابری</option><option value="2">بارانی</option><option value="3">برفی</option><option value="4">مه‌آلود</option></select></div>
+    <p class="hint">با جابه‌جایی نوار، یک شبانه‌روز رو ببین. فصل، ساعت و هوای آزمایشی ذخیره نمی‌شن.</p>
   </aside>
 </main>
 <div id="status" role="status" aria-live="polite" hidden></div>
@@ -125,6 +149,19 @@
     <label>عنوان انگلیسی<input data-key="en" maxlength="160" dir="ltr"></label>
     <label>توضیح فارسی<textarea data-key="faText" rows="4" maxlength="1500"></textarea></label>
     <label>توضیح انگلیسی<textarea data-key="enText" dir="ltr" rows="4" maxlength="1500"></textarea></label>
+  </article>
+</template>
+<template id="rule">
+  <article>
+    <div class="line"><b>بازه</b><div class="buttons"><button class="up">بالاتر</button><button class="down">پایین‌تر</button><button class="remove">حذف</button></div></div>
+    <label>نام بازه<input class="name" maxlength="60" placeholder="مثلاً غروب بارانی"></label>
+    <div class="pair">
+      <label>شروع<select class="from"><option value="fixed">ساعت دلخواه</option><option value="sunrise">طلوع</option><option value="sunset">غروب</option></select><input class="fromTime" aria-label="ساعت شروع" dir="ltr" type="time"></label>
+      <label>پایان<select class="to"><option value="fixed">ساعت دلخواه</option><option value="sunrise">طلوع</option><option value="sunset">غروب</option></select><input class="toTime" aria-label="ساعت پایان" dir="ltr" type="time"></label>
+    </div>
+    <label>وضعیت هوا<select class="weather"><option value="any">همهٔ وضعیت‌ها</option><option value="sun">صاف</option><option value="cloud">ابری</option><option value="rain">بارانی</option><option value="snow">برفی</option><option value="fog">مه‌آلود</option></select></label>
+    <div class="choices"></div>
+    <label class="check"><input class="shuffle" type="checkbox">پخش تصادفی به جای ترتیب انتخاب</label>
   </article>
 </template>
 <script id="data" type="application/json">@@STATE@@</script>

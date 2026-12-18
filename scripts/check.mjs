@@ -61,6 +61,19 @@ console.log('Access, location validation, storage, and revision checks passed.')
 
 import {skyName,solarTimes} from '../src/weather.js';
 import {destination} from '../src/contacts.js';
+import {matchRule} from '../src/sound.js';
+const night={from:'sunset',to:'sunrise',tracks:['n'],weather:'any'};
+const rainy={from:'21:00',to:'04:00',tracks:['r'],weather:'rain'};
+const all={from:'00:00',to:'00:00',tracks:['d'],weather:'any'};
+const choose=(minute,weather)=>matchRule([night,all,rainy],{sunset:1080,sunrise:360,minute},weather);
+assert.equal(choose(1080,'sun'),night);
+assert.equal(choose(359,'sun'),night);
+assert.equal(choose(360,'sun'),all);
+assert.equal(choose(1439,'rain'),rainy);
+assert.equal(choose(90,'rain'),rainy);
+assert.equal(choose(240,'rain'),night);
+assert.equal(choose(1300,'snow'),night);
+assert.equal(matchRule([night],{sunset:null,sunrise:null,minute:144},'sun'),undefined);
 assert.equal(skyName({code:45}),'fog');
 assert.equal(skyName({code:85}),'snow');
 assert.equal(skyName({code:61}),'rain');
@@ -79,7 +92,7 @@ assert.equal(session.data.works.length,4);
 assert.equal(session.data.interests.length,4);
 assert.equal(session.data.bio.skillsEn.split('\n').length,5);
 assert.equal((await hit('/interests','viewer')).status,200);
-assert.ok(!('music' in session.data));
+assert.equal(session.data.music,'piano');
 for(const w of session.data.works){
   assert.equal((await hit('/work/'+w.id,'viewer')).status,200);
   for(const lang of ['Fa','En']){
@@ -87,8 +100,15 @@ for(const w of session.data.works){
   }
 }
 session.data.interests[0].en='Research topic';
+const audio='music-'+crypto.randomUUID(),spare='music-'+crypto.randomUUID();
+session.data.music='schedule';
+session.data.library=[audio,spare].map(key=>({key,volume:65,name:'private name'}));
+session.data.rules=[{...night,tracks:[audio]}];
 session.data.works=[{id:'hidden',fa:'private draft',draft:true},{id:'working',en:'Visible work',image:''}];
 const saveNext=async()=>hit(save,'owner',session);
+session.data.rules[0].from='25:30';
+assert.equal((await saveNext()).status,400);
+session.data.rules[0].from='sunset';
 session.data.contact.website={value:'bad link',show:true};
 assert.equal((await saveNext()).status,400);
 session.data.contact.website.value='';
@@ -98,7 +118,9 @@ const model=JSON.parse(html.split('id="data" type="application/json">')[1].split
 assert.equal(model.contact.telegram.value,'tester');
 assert.ok(!model.contact.phone);
 assert.equal(model.interests[0].en,'Research topic');
-assert.ok(!html.includes('private draft')&&!html.includes('"music"'));
+assert.ok(!html.includes('private draft')&&!html.includes('private name')&&!html.includes(spare));
+assert.equal(model.library.length,1);
+assert.equal(model.library[0].key,audio);
 assert.equal(model.works.length,1);
 assert.equal(model.works[0].image,'');
 assert.equal((await hit('/work/hidden','viewer')).status,302);

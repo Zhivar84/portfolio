@@ -78,7 +78,7 @@ function text(v,len=80,required=true){
   return v.trim();
 }
 function num(n,min,max){if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)problem('عدد معتبر نیست.');return n}
-const idFormat=/^(image|pdf|zip)-[a-f0-9-]{36}$/;
+const idFormat=/^(image|music|pdf|zip)-[a-f0-9-]{36}$/;
 function media(key,type){
   if(!key)return '';
   if(typeof key!=='string'||!idFormat.test(key)||!key.startsWith(type+'-'))problem('فایل معتبر نیست.');
@@ -123,7 +123,7 @@ function contacts(values){
 function defaults(env){
   // Optional site-specific contact defaults are overridden even by an explicitly emptied field.
   const contact=contacts(JSON.parse(env.INITIAL_CONTACTS||'{}'));
-  return {contact,language:'fa',bio:portfolio.bio,interests:portfolio.interests};
+  return {contact,language:'fa',music:'piano',volume:32,track:'',trackName:'',library:[],rules:[],bio:portfolio.bio,interests:portfolio.interests};
 }
 function interest(item){
   const fa=optional(item.fa,160),en=optional(item.en,160);
@@ -153,17 +153,41 @@ function worksFor(input){
       files:list(w.files||[],8).map(fileInfo),draft:w.draft===true,featured:w.featured===true};
   });
 }
+function moment(value){
+  if(!/^(?:sunrise|sunset|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(value))problem('ساعت شروع و پایان هر بازه را انتخاب کن.');
+  return value;
+}
+function musicSettings(input){
+  const library=list(input.library,80).map(t=>{
+    const key=media(t.key,'music');
+    if(!key)problem('فایل آهنگ را انتخاب کن.');
+    return {key,name:text(t.name,190),volume:num(t.volume,0,100)};
+  });
+  const ids=new Set(library.map(t=>t.key));
+  if(ids.size!==library.length)problem('فایل آهنگ تکراری است.');
+  const rules=list(input.rules,40).map(r=>{
+    const tracks=[...new Set(list(r.tracks,80))];
+    if(!tracks.length||tracks.some(t=>!ids.has(t)))problem('برای هر بازه دست‌کم یک آهنگ انتخاب کن.');
+    if(!['any','sun','cloud','rain','snow','fog'].includes(r.weather))problem('وضعیت هوا معتبر نیست.');
+    return {name:optional(r.name,60),from:moment(r.from),to:moment(r.to),weather:r.weather,shuffle:r.shuffle===true,tracks};
+  });
+  if(input.music==='schedule'&&!rules.length)problem('یک بازهٔ پخش تعریف کن.');
+  return {library,rules};
+}
 function validate(input){
   const c=input?.city;
-  if(!c||input.edition!==5)problem('تنظیمات معتبر نیست.');
+  if(!c||input.edition!==5||!['off','piano','track','schedule'].includes(input.music))problem('تنظیمات معتبر نیست.');
   const tz=text(c.tz,80);
   try{new Intl.DateTimeFormat('en',{timeZone:tz})}catch{problem('منطقهٔ زمانی پیدا نشد.')}
   const city={fa:text(c.fa),en:text(c.en),lat:num(c.lat,-90,90),lon:num(c.lon,-180,180),tz};
+  const track=media(input.track,'music');
+  if(input.music==='track'&&!track)problem('اول آهنگ را بارگذاری کن.');
   const date=input.date||'';
   if(date&&(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))problem('تاریخ میلادی معتبر نیست.');
   const b=input.bio||{};
   const bio={nameFa:optional(b.nameFa,100),nameEn:optional(b.nameEn,100),roleFa:optional(b.roleFa,250),roleEn:optional(b.roleEn,250),cv:media(b.cv,'pdf'),fa:optional(b.fa,1500),en:optional(b.en,1500),nowFa:optional(b.nowFa,500),nowEn:optional(b.nowEn,500),skillsFa:optional(b.skillsFa,400),skillsEn:optional(b.skillsEn,400),photo:media(b.photo,'image')};
   const data={date,fa:text(input.fa,28),en:text(input.en,35),language:input.language==='en'?'en':'fa',city,bio,contact:contacts(input.contact||{}),
+    music:input.music,volume:num(input.volume,0,100),track,trackName:optional(input.trackName,190),...musicSettings(input),
     edition:5,interests:list(input.interests,30).map(interest),works:worksFor(input.works)};
   if(JSON.stringify(data).length>180000)problem('حجم متن‌ها خیلی زیاد است.');
   return data;
@@ -172,7 +196,9 @@ async function readData(env){
   const row=await env.DB.prepare('SELECT content, revision FROM portfolio WHERE id=1').first();
   const saved=row?JSON.parse(row.content):initial;
   const data={...defaults(env),...saved};
-  for(const k of ['samples','track','trackName','volume','library','rules','music'])delete data[k];
+  delete data.samples;
+  if(!saved.library&&saved.track)data.library=[{key:saved.track,name:saved.trackName||'آهنگ من',volume:100}];
+
   data.works=saved.works.map((w,i)=>({id:'project-'+(i+1),files:[],...w}));
   // Merge once for older records. A subsequent save preserves edits and removals.
   if(!saved.edition){
@@ -187,7 +213,11 @@ async function readData(env){
 function forVisitors(data){
   const works=data.works.filter(w=>!w.draft).sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));
   const contact=Object.fromEntries(Object.entries(data.contact).filter(([,c])=>c.show&&c.value));
-  return {...data,works,contact};
+  const rules=data.music==='schedule'?data.rules.map(({name,...r})=>r):[];
+  const used=new Set(rules.flatMap(r=>r.tracks));
+  const library=data.library.filter(t=>used.has(t.key)).map(({key,volume})=>({key,volume}));
+  const volume=data.music==='track'?data.volume*(data.library.find(t=>t.key===data.track)?.volume??100)/100:data.volume;
+  return {...data,volume,works,contact,rules,library,track:data.music==='track'?data.track:'',trackName:''};
 }
 async function save(req,env){
   const {revision,data}=await req.json();
@@ -203,12 +233,13 @@ async function save(req,env){
 }
 async function upload(req,env){
   const mime=req.headers.get('content-type')?.split(';')[0];
+  const music=['audio/mpeg','audio/wav','audio/x-wav','audio/ogg','audio/mp4','audio/x-m4a','audio/aac','audio/webm'].includes(mime);
   const doc=mime==='application/pdf'?'pdf':['application/zip','application/x-zip-compressed'].includes(mime)?'zip':'';
-  if(!doc&&!['image/jpeg','image/png','image/webp','image/avif'].includes(mime))problem('نوع فایل پشتیبانی نمی‌شود.');
-  const limit=(doc?20:6)*1024*1024;
+  if(!music&&!doc&&!['image/jpeg','image/png','image/webp','image/avif'].includes(mime))problem('نوع فایل پشتیبانی نمی‌شود.');
+  const limit=(music||doc?20:6)*1024*1024;
   const len=Number(req.headers.get('content-length'));
   if(!len||len>limit)problem('حجم فایل نامعتبر است.',413);
-  const key=(doc||'image')+'-'+crypto.randomUUID();
+  const key=(music?'music':doc||'image')+'-'+crypto.randomUUID();
   await env.BUCKET.put(key,req.body,{httpMetadata:{contentType:mime}});
   return json({key});
 }
@@ -217,7 +248,7 @@ async function serveMedia(req,env,key,isOwner){
   if(!isOwner){
     const {data}=await readData(env);
     const show=forVisitors(data);
-    if(show.bio.cv!==key&&show.bio.photo!==key&&!show.works.some(w=>w.image===key||w.files.some(f=>f.key===key)))return new Response(null,{status:404});
+    if(show.bio.cv!==key&&show.track!==key&&show.bio.photo!==key&&!show.library.some(t=>t.key===key)&&!show.works.some(w=>w.image===key||w.files.some(f=>f.key===key)))return new Response(null,{status:404});
   }
   const obj=await env.BUCKET.get(key,{range:req.headers});
   if(!obj)return new Response(null,{status:404});

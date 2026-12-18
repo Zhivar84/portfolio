@@ -105,3 +105,23 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:3px}
 @media(max-width:420px){article{padding:12px}.line{flex-wrap:wrap}.actions{gap:1px}.brand{display:none}header,.actions{justify-content:space-between}.actions{width:100%}.buttons button{font-size:12px}.frame{aspect-ratio:4/5}}
 
 #topics b{overflow-wrap:anywhere}#topics .line{flex-wrap:wrap}#topics article{scroll-margin-top:120px}
+
+#fileArea{gap:14px}
+#single{margin:6px 0}
+#playing:empty,#tracks:empty,.attachments:empty{display:none}
+#playing{margin:0 0 6px}
+#tracks .line{gap:6px}
+#tracks button{font-size:13px;padding-inline:8px}
+#tracks .remove{color:#943d29}
+#tracks .track-volume{display:flex;gap:12px;align-items:center;font-size:14px}
+.track-volume output{min-width:45px}
+#tracks input[type=text]{font-size:14px}
+
+#audioTest,#fileArea,#tracks,#schedule,#rules,.choices{display:grid;gap:12px;min-width:0}
+#level{float:left}
+.choices label{overflow-wrap:anywhere}
+nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button:last-child{grid-column:span 2}
+.season-row{display:flex;gap:10px;margin-bottom:12px}
+.season-row select,.season-row #sky{flex:1;min-width:0;width:100%;font-size:14px}
+@media(max-width:420px){nav button{font-size:13px;padding-inline:0}#tracks .line{flex-wrap:nowrap}}

@@ -203,3 +203,6 @@ h1{display:flex;align-items:center;flex-direction:column;gap:clamp(18px,3.3vw,32
  #zhivar[lang=en] .z-calendar span{white-space:nowrap;line-height:1.25}
  #zhivar[lang=en] .z-link{font-size:13px}
 }
+
+.z-exit{position:absolute;z-index:6;left:50%;top:12px;translate:-50% 0;font-size:14px;text-decoration:underline;text-underline-offset:5px;padding:8px;white-space:nowrap}
+@media(max-width:670px){.z-exit{top:calc(var(--top) + 52px)}}
