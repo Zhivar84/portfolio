@@ -1,0 +1,11 @@
+@font-face{font-family:Vazirmatn;src:url(/fonts/vazirmatn.woff2) format("woff2");font-display:swap;font-weight:400 600}
+@font-face{font-family:Manrope;src:url(/fonts/manrope.woff2) format("woff2");font-display:swap;font-weight:400 600}
+@font-face{font-family:"Noto Nastaliq Urdu";src:url(/fonts/noto-nastaliq-urdu.woff2) format("woff2");font-display:swap;font-weight:500}
+@font-face{font-family:"Cormorant Garamond";src:url(/fonts/cormorant-garamond.woff2) format("woff2");font-display:swap;font-weight:500}
+*{box-sizing:border-box}
+html,body,h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,a{cursor:pointer}
+button{border:0;background:none}
+a{color:inherit}

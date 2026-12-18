@@ -1,0 +1,101 @@
+{
+  "bio": {
+    "nameFa": "ژیوار محمدزاده",
+    "nameEn": "Zhivar Mohammadzadeh",
+    "roleFa": "مهندس مکانیک | طراحی CAD، تحلیل اجزای محدود شکل‌دهی فلزات، پایتون و توسعهٔ وب و بک‌اند",
+    "roleEn": "Mechanical Engineer | CAD, Metal Forming FEA, Python & Web / Backend Developer",
+    "en": "Mechanical Engineer and Full-Stack Web Developer specializing in advanced 3D mechanical design, finite element process simulation, and modern software architecture. Proficient in SolidWorks for precision industrial modeling, complex assemblies, and CAD engineering. Skilled in DEFORM (2D/3D) for Finite Element Analysis (FEA) of bulk metal forming, forging, extrusion, and heat treatment processes. Experienced in Python for scientific computing and workflow automation, and capable of designing and building complete websites, scalable backend services, REST APIs, and server-side architectures.",
+    "fa": "مهندس مکانیک و توسعه‌دهندهٔ فول‌استک وب هستم. در طراحی پیشرفتهٔ سه‌بعدی مکانیکی، شبیه‌سازی فرایندها به روش اجزای محدود و معماری نرم‌افزار فعالیت می‌کنم. با SolidWorks مدل‌های دقیق صنعتی و مجموعه‌های مکانیکی پیچیده طراحی می‌کنم. برای تحلیل اجزای محدود شکل‌دهی حجمی فلزات، آهنگری، اکستروژن و عملیات حرارتی از DEFORM دوبعدی و سه‌بعدی استفاده می‌کنم. در محاسبات علمی و خودکارسازی فرایندها با پایتون تجربه دارم. طراحی و پیاده‌سازی کامل وب‌سایت، سرویس‌های مقیاس‌پذیر بک‌اند، رابط‌های REST و معماری سمت سرور هم بخشی از کار من است.",
+    "skillsEn": "3D Mechanical CAD & Industrial Modeling (SolidWorks)\nMetal Forming & Forging FEA Simulation (DEFORM 2D/3D)\nPython Programming & Scientific Computing\nFull-Stack Website & Backend Development (APIs & Servers)\nMechanical Engineering, FEA & Manufacturing Processes",
+    "skillsFa": "طراحی سه‌بعدی مکانیکی و مدل‌سازی صنعتی با SolidWorks\nشبیه‌سازی اجزای محدود شکل‌دهی فلزات و آهنگری با DEFORM 2D/3D\nبرنامه‌نویسی پایتون و محاسبات علمی\nتوسعهٔ فول‌استک وب و بک‌اند، API و سرور\nمهندسی مکانیک، تحلیل اجزای محدود و فرایندهای ساخت",
+    "nowFa": "", "nowEn": "", "photo": "", "cv": ""
+  },
+  "interests": [
+    {
+      "categoryEn": "Finite Element Analysis",
+      "categoryFa": "تحلیل اجزای محدود",
+      "en": "Bulk Metal Forming Simulation (DEFORM & FEA)",
+      "fa": "شبیه‌سازی شکل‌دهی حجمی فلزات با DEFORM و روش اجزای محدود",
+      "enText": "Numerical modeling of forging, rolling, and extrusion processes with focus on plastic flow, die wear, and microstructural evolution under coupled thermo-mechanical loads.",
+      "faText": "مدل‌سازی عددی فرایندهای آهنگری، نورد و اکستروژن با تمرکز بر جریان پلاستیک، سایش قالب و تغییرات ریزساختار تحت بارگذاری هم‌زمان حرارتی و مکانیکی."
+    },
+    {
+      "categoryEn": "CAD & Product Engineering",
+      "categoryFa": "طراحی به کمک رایانه و مهندسی محصول",
+      "en": "Mechanical Systems & Tooling CAD (SolidWorks)",
+      "fa": "طراحی سیستم‌های مکانیکی و ابزار با SolidWorks",
+      "enText": "Precision 3D solid and surface modeling, industrial tooling assemblies, geometric optimization, and Design for Manufacturing & Assembly (DFMA) in SolidWorks.",
+      "faText": "مدل‌سازی دقیق سه‌بعدی حجم و سطح، مونتاژ ابزارهای صنعتی، بهینه‌سازی هندسه و طراحی برای ساخت و مونتاژ (DFMA) در SolidWorks."
+    },
+    {
+      "categoryEn": "Computational Engineering",
+      "categoryFa": "مهندسی محاسباتی",
+      "en": "Python for Mechanical & Numerical Computing",
+      "fa": "پایتون برای محاسبات مکانیکی و عددی",
+      "enText": "Applying Python, NumPy, and SciPy to solve engineering differential equations, process experimental test data, automate repetitive CAD/CAE tasks, and optimize parameters.",
+      "faText": "استفاده از پایتون، NumPy و SciPy برای حل معادلات دیفرانسیل مهندسی، پردازش داده‌های آزمایشگاهی، خودکارسازی کارهای تکراری در CAD و CAE و بهینه‌سازی پارامترها."
+    },
+    {
+      "categoryEn": "Manufacturing & Materials",
+      "categoryFa": "ساخت و مواد",
+      "en": "Advanced Manufacturing & Mechanical Metallurgy",
+      "fa": "ساخت پیشرفته و متالورژی مکانیکی",
+      "enText": "Bridging materials science, solid mechanics, and Computer-Aided Engineering (CAE) to elevate mechanical reliability and production yield in industrial parts.",
+      "faText": "ترکیب علم مواد، مکانیک جامدات و مهندسی به کمک رایانه (CAE) برای افزایش قابلیت اطمینان مکانیکی و بازده تولید قطعات صنعتی."
+    }
+  ],
+  "works": [
+    {
+      "id":"deform-forging", "year":"2026",
+      "categoryEn":"FEA Simulation & Process Engineer", "categoryFa":"مهندس شبیه‌سازی اجزای محدود و فرایند",
+      "en":"Finite Element Simulation of Forging & Metal Forming in DEFORM 3D",
+      "fa":"شبیه‌سازی اجزای محدود آهنگری و شکل‌دهی فلزات در DEFORM 3D",
+      "tools":"DEFORM 3D · FEA Simulation · Metal Forming",
+      "summaryEn":"End-to-end 3D finite element modeling of stress, effective strain, thermal distribution, and material flow in hot and cold bulk forming to refine die geometry and eliminate manufacturing defects.",
+      "summaryFa":"مدل‌سازی سه‌بعدی تنش، کرنش مؤثر، توزیع دما و جریان ماده به روش اجزای محدود در شکل‌دهی حجمی گرم و سرد، برای اصلاح هندسهٔ قالب و حذف عیوب ساخت.",
+      "methodEn":"Coupled thermo-mechanical modeling in DEFORM-3D incorporating temperature- and strain-rate-dependent flow stress curves, shear friction calibration, and localized adaptive remeshing around flash lands.",
+      "methodFa":"مدل‌سازی کوپل حرارتی و مکانیکی در DEFORM-3D با استفاده از منحنی‌های تنش سیلان وابسته به دما و نرخ کرنش، تنظیم اصطکاک برشی و بازتولید تطبیقی شبکه در ناحیهٔ پل پلیسه.",
+      "outcomesEn":"18% reduction in peak die stress concentration for extended tooling life\nEarly detection and elimination of forging laps and folding prior to die machining\nOptimized press tonnage and initial billet volume minimizing flash scrap",
+      "outcomesFa":"کاهش ۱۸ درصدی بیشینهٔ تمرکز تنش در قالب برای افزایش عمر ابزار\nتشخیص و حذف هم‌پوشانی و تاخوردگی قطعهٔ آهنگری پیش از ماشین‌کاری قالب\nبهینه‌سازی تناژ پرس و حجم اولیهٔ شمش برای به حداقل رساندن ضایعات پلیسه"
+    },
+    {
+      "id":"solidworks-tooling", "year":"2026",
+      "categoryEn":"Mechanical CAD & Tooling Designer", "categoryFa":"طراح مکانیکی و ابزار صنعتی",
+      "en":"3D CAD Design of Industrial Mechanisms & Die Assemblies in SolidWorks",
+      "fa":"طراحی سه‌بعدی مکانیزم‌های صنعتی و مجموعه‌های قالب در SolidWorks",
+      "tools":"SolidWorks · 3D CAD · GD&T",
+      "summaryEn":"Parametric 3D modeling of industrial mechanical assemblies, multi-body mechanism verification, interference clearance checks, and production-ready manufacturing drawings with GD&T.",
+      "summaryFa":"مدل‌سازی پارامتریک سه‌بعدی مجموعه‌های مکانیکی صنعتی، بررسی مکانیزم‌های چندجسمی، کنترل تداخل و لقی و تهیهٔ نقشه‌های آمادهٔ ساخت با اندازه‌گذاری و تلرانس‌گذاری هندسی (GD&T).",
+      "methodEn":"Master-sketch parametric architecture with kinematic motion verification, tolerance stack-up evaluation, and ISO-compliant fabrication blueprints for CNC and workshop execution.",
+      "methodFa":"طراحی پارامتریک بر پایهٔ طرح مادر، بررسی سینماتیک حرکت، ارزیابی انباشت تلرانس‌ها و تهیهٔ نقشه‌های ساخت مطابق استانداردهای ISO برای ماشین‌کاری CNC و اجرای کارگاهی.",
+      "outcomesEn":"Streamlined CAD-to-CAM handoff with standardized multi-level BOMs\nZero assembly interference across multi-component mechanical linkages\nDirect STEP/Parasolid export pipelines prepared for FEA and CNC machining",
+      "outcomesFa":"تسهیل انتقال طرح از CAD به CAM با فهرست‌های چندسطحی استاندارد قطعات\nرفع کامل تداخل مونتاژی در مکانیزم‌های چندجزئی\nآماده‌سازی خروجی مستقیم STEP و Parasolid برای تحلیل اجزای محدود و ماشین‌کاری CNC"
+    },
+    {
+      "id":"python-simulation", "year":"2025",
+      "categoryEn":"Computational Engineering Developer", "categoryFa":"توسعه‌دهندهٔ نرم‌افزارهای مهندسی محاسباتی",
+      "en":"Computational Engineering & Simulation Post-Processing in Python",
+      "fa":"مهندسی محاسباتی و پس‌پردازش داده‌های شبیه‌سازی با پایتون",
+      "tools":"Python · NumPy & SciPy · Automation",
+      "summaryEn":"Custom Python toolkits for batch post-processing of simulation datasets, thermo-mechanical curve fitting, stress-strain visualization, and parametric design optimization.",
+      "summaryFa":"توسعهٔ ابزارهای اختصاصی پایتون برای پس‌پردازش گروهی داده‌های شبیه‌سازی، برازش منحنی‌های ترمومکانیکی، ترسیم نمودارهای تنش و کرنش و بهینه‌سازی پارامتریک طراحی.",
+      "methodEn":"Built reproducible numerical pipelines using NumPy and SciPy to parse raw solver tables, calibrate constitutive flow-stress equations, and auto-generate engineering comparison plots.",
+      "methodFa":"توسعهٔ فرایندهای عددی تکرارپذیر با NumPy و SciPy برای خواندن جداول خام حل‌گر، کالیبراسیون معادلات رفتاری تنش سیلان و تولید خودکار نمودارهای مقایسه‌ای مهندسی.",
+      "outcomesEn":"Over 70% faster post-processing and multi-scenario parametric comparison\nCalibrated material constitutive constants ready for FEA solver input\nAutomated, reproducible engineering charts and summary data tables",
+      "outcomesFa":"افزایش بیش از ۷۰ درصدی سرعت پس‌پردازش و مقایسهٔ پارامتریک چند سناریو\nتعیین ضرایب رفتار ماده برای ورود مستقیم به حل‌گر اجزای محدود\nتولید خودکار و تکرارپذیر نمودارهای مهندسی و جداول خلاصهٔ داده‌ها"
+    },
+    {
+      "id":"full-stack-apis", "year":"2026",
+      "categoryEn":"Full-Stack Web & Backend Developer", "categoryFa":"توسعه‌دهندهٔ فول‌استک وب و بک‌اند",
+      "en":"Full-Stack Website Development & Scalable Backend API Architecture",
+      "fa":"توسعهٔ فول‌استک وب‌سایت و معماری مقیاس‌پذیر API در بک‌اند",
+      "tools":"Web Development · Backend & API · Full-Stack",
+      "summaryEn":"End-to-end design and engineering of modern responsive websites alongside robust backend architecture, RESTful APIs, authentication systems, and database management built for speed, security, and scalability.",
+      "summaryFa":"طراحی و پیاده‌سازی کامل وب‌سایت‌های واکنش‌گرا، معماری بک‌اند، رابط‌های RESTful، سامانه‌های احراز هویت و مدیریت پایگاه داده با تمرکز بر سرعت، امنیت و مقیاس‌پذیری.",
+      "methodEn":"Modular client-server engineering using modern web and backend stacks (Node.js, Python, TypeScript), secure REST API design, persistent database modeling, and end-to-end performance tuning.",
+      "methodFa":"طراحی ماژولار کلاینت و سرور با Node.js، پایتون و TypeScript، طراحی امن رابط‌های REST، مدل‌سازی داده‌های ماندگار و بهینه‌سازی عملکرد از مرورگر تا سرور.",
+      "outcomesEn":"Complete frontend-to-backend delivery from UI design through server deployment\nFast, secure, and extensible APIs powering web applications and admin dashboards\nSmooth, responsive performance across desktop and mobile devices with high reliability",
+      "outcomesFa":"اجرای کامل فرانت‌اند و بک‌اند از طراحی رابط کاربری تا استقرار روی سرور\nتوسعهٔ APIهای سریع، امن و قابل توسعه برای برنامه‌های وب و پنل‌های مدیریت\nعملکرد روان و پایدار در رایانه و موبایل با طراحی واکنش‌گرا"
+    }
+  ]
+}

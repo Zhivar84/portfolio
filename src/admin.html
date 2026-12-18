@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%231b3942'/%3E%3Ccircle cx='30' cy='17' r='8' fill='%23ffe3a2'/%3E%3Cpath d='M3 38L18 15L26 28L32 23L45 38Z' fill='%23f5f9ed'/%3E%3C/svg%3E">
+<title>مدیریت پورتفولیو | ژیوار</title>
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div class="entry">
+  <form id="entry" method="post">
+    <a href="/" class="signature">ژیوار</a>
+    <h1 id="entryTitle">ورود به مدیریت</h1>
+    <label>رمز مدیریت<input type="password" id="password" dir="auto" minlength="10" maxlength="128" autocomplete="current-password" required></label>
+    <label id="verify" hidden>تکرار رمز<input id="confirm" type="password" dir="auto" minlength="10" maxlength="128" autocomplete="new-password"></label>
+    <p class="hint" id="setupNote" hidden>یک رمز مخصوص مدیریت با حداقل ۱۰ کاراکتر انتخاب کن.</p>
+    <p id="loginStatus" role="alert" hidden></p>
+    <button class="primary" type="submit">ورود</button>
+    <a class="back" href="/">برگشت به سایت</a>
+  </form>
+</div>
+<header hidden>
+  <div class="brand"><strong>ژیوار</strong><i></i>مدیریت پورتفولیو</div>
+  <div class="actions"><button id="lock">خروج</button><a href="/" target="_blank" rel="noopener">دیدن سایت</a><button class="primary" id="save">ذخیرهٔ تغییرات</button></div>
+</header>
+<main hidden>
+  <section class="editor">
+    <nav aria-label="بخش‌های مدیریت"><button data-id="location" aria-pressed="true">منظره</button><button data-id="profile">معرفی</button><button data-id="interests">علایق</button><button data-id="contact">ارتباط</button><button data-id="works">کارها</button><button data-id="settings">تنظیمات</button></nav>
+    <div id="location" class="pane">
+      <h1>شهر و ساعت</h1>
+      <form id="lookup"><label for="query">جست‌وجوی شهر</label><div class="line"><input type="search" dir="auto" id="query" placeholder="مثلاً شیراز یا Paris" autocomplete="off" maxlength="75"><button type="submit">جست‌وجو</button></div></form>
+      <div id="results" aria-live="polite"></div>
+      <div class="local-report" role="status"><strong id="place"></strong><span id="report"></span></div>
+      <details><summary>ویرایش نام و مختصات شهر</summary><div class="pair"><label>نام شهر به فارسی<input id="cityFa" maxlength="80"></label><label>نام شهر به انگلیسی<input id="cityEn" maxlength="80" dir="ltr"></label></div>
+
+      <div class="pair"><label>عرض جغرافیایی<input id="lat" type="number" min="-90" max="90" step="any" dir="ltr"></label><label>طول جغرافیایی<input id="lon" type="number" min="-180" max="180" step="any" dir="ltr"></label></div></details>
+      <label>منطقهٔ زمانی<select id="timezone" dir="ltr"></select></label>
+      <label>تاریخ میلادی<select id="dateMode"><option value="now">امروز به وقت منطقهٔ انتخابی</option><option value="custom">تاریخ ثابت</option></select></label>
+      <label id="calendarField" hidden>تاریخ دلخواه<input type="date" id="customDate" dir="ltr" lang="en" min="0001-01-01" max="9999-12-31"></label>
+      <p class="hint">انتخاب شهر، هوا و منطقهٔ زمانی رو به‌روز می‌کنه. تغییر دستی تاریخ فقط روی نوشتهٔ بالای صفحه اثر داره.</p>
+      <a class="source" href="https://open-meteo.com/" target="_blank" rel="noopener">داده‌های هوا و شهر از Open-Meteo و GeoNames</a>
+    </div>
+    <div id="profile" class="pane" hidden>
+      <h1>دربارهٔ من</h1>
+      <div class="pair"><label>نام فارسی<input id="nameFa" maxlength="28"></label><label>نام انگلیسی<input id="nameEn" maxlength="35" dir="ltr"></label></div>
+      <div class="line"><img id="photo" alt="عکس معرفی" hidden><label class="upload"><input type="file" id="avatar" accept="image/jpeg,image/png,image/webp,image/avif"><span>عکس اختیاری</span></label><button id="noAvatar" hidden>برداشتن عکس</button></div>
+      <div class="pair"><label>نام کامل<input data-bio="nameFa" maxlength="100"></label><label>نام کامل انگلیسی<input data-bio="nameEn" maxlength="100" dir="ltr"></label></div>
+      <label>عنوان حرفه‌ای<input data-bio="roleFa" maxlength="250"></label>
+      <label>عنوان انگلیسی<input data-bio="roleEn" dir="ltr" maxlength="250"></label>
+      <div class="line"><label class="upload"><input type="file" id="cv" accept="application/pdf,.pdf"><span>بارگذاری رزومهٔ PDF</span></label><button id="clearCv" hidden>برداشتن رزومه</button></div>
+      <label>معرفی کوتاه<textarea data-bio="fa" rows="6" maxlength="1500"></textarea></label>
+      <label>معرفی انگلیسی<textarea dir="ltr" data-bio="en" rows="6" maxlength="1500"></textarea></label>
+      <label>تخصص‌ها، هر مورد در یک سطر<textarea dir="auto" data-bio="skillsFa" maxlength="400" rows="6"></textarea></label>
+      <label>تخصص‌ها به انگلیسی، هر مورد در یک سطر<textarea dir="ltr" data-bio="skillsEn" maxlength="400" rows="6"></textarea></label>
+      <label>این روزها<textarea data-bio="nowFa" rows="2" maxlength="500"></textarea></label>
+      <label>این روزها به انگلیسی<textarea dir="ltr" data-bio="nowEn" rows="2" maxlength="500"></textarea></label>
+      <small>هر بخش رو خالی بذاری، نمایش داده نمی‌شه. اگر فقط به یک زبان بنویسی، همون متن در هر دو زبان میاد.</small>
+    </div>
+    <div id="contact" class="pane" hidden>
+      <h1>راه‌های ارتباطی</h1>
+      <p class="hint">فقط مواردی که نشانی و تیک نمایش دارن روی سایت دیده می‌شن. اگر همه رو خاموش کنی، گزینهٔ ارتباط هم پنهان می‌شه.</p>
+      <div id="channels"></div>
+    </div>
+    <div id="settings" class="pane" hidden>
+      <h1>تنظیمات</h1>
+      <label>زبان اولین بازدید<select id="language"><option value="fa">فارسی</option><option value="en">English</option></select></label>
+      <small>اگر بازدیدکننده زبان رو تغییر بده، انتخاب خودش در مرورگر می‌مونه.</small>
+      <details><summary>تغییر رمز مدیریت</summary>
+        <form id="change" method="post">
+          <label>رمز جدید<input type="password" id="newPass" dir="auto" minlength="10" maxlength="128" required autocomplete="new-password"></label>
+          <label>تکرار رمز جدید<input type="password" id="repeatPass" dir="auto" minlength="10" maxlength="128" required autocomplete="new-password"></label>
+          <button type="submit">تغییر رمز</button>
+        </form>
+      </details>
+    </div>
+    <div id="interests" class="pane" hidden>
+      <div class="line"><h1>علایق پژوهشی</h1><button id="newInterest">افزودن علاقه</button></div>
+      <div id="topics"></div>
+    </div>
+    <div id="works" class="pane" hidden>
+      <div class="line"><h1>کارهای من</h1><button id="new">افزودن کار</button></div>
+      <p class="hint">یک عنوان برای شروع کافیه. کارهای برگزیده اول فهرست می‌آن. پیش‌نویس‌ها فقط همین‌جا دیده می‌شن.</p>
+      <div id="items"></div>
+    </div>
+  </section>
+  <aside>
+    <div class="line"><h2>پیش‌نمایش</h2><button id="reset">زمان و هوای واقعی</button></div>
+    <div class="frame"><iframe title="پیش‌نمایش صفحهٔ ژیوار" data-src="/?preview" allow="autoplay 'none'"></iframe></div>
+    <div class="scrub"><output id="hour" dir="ltr"></output><input aria-label="ساعت پیش‌نمایش" type="range" min="0" max="1439" step="1" dir="ltr" id="clock"><select id="sky" aria-label="وضعیت هوا"><option value="">هوای واقعی</option><option value="0">صاف</option><option value="1">ابری</option><option value="2">بارانی</option><option value="3">برفی</option><option value="4">مه‌آلود</option></select></div>
+    <p class="hint">با جابه‌جایی نوار، یک شبانه‌روز رو ببین. ساعت و هوای آزمایشی ذخیره نمی‌شن.</p>
+  </aside>
+</main>
+<div id="status" role="status" aria-live="polite" hidden></div>
+<template id="project">
+  <article>
+    <div class="line"><b>پروژه</b><div class="buttons"><button class="up">بالاتر</button><button class="down">پایین‌تر</button><button class="remove">حذف</button></div></div>
+    <div class="line"><label class="check"><input type="checkbox" data-key="draft">پیش‌نویس</label><label class="check"><input type="checkbox" data-key="featured">برگزیده</label></div>
+    <div class="pair"><label>عنوان فارسی<input data-key="fa" maxlength="100"></label><label>عنوان انگلیسی<input data-key="en" dir="ltr" maxlength="100"></label></div>
+    <div class="pair"><label>دسته‌بندی<input data-key="categoryFa" maxlength="70"></label><label>دسته‌بندی انگلیسی<input data-key="categoryEn" dir="ltr" maxlength="70"></label></div>
+    <label>سال<input data-key="year" maxlength="12" dir="auto"></label>
+    <label>ابزارها و فناوری‌ها<input data-key="tools" maxlength="220" dir="auto"></label>
+    <label>خلاصه در فهرست<textarea data-key="summaryFa" rows="2" maxlength="300"></textarea></label>
+    <label>خلاصهٔ انگلیسی<textarea data-key="summaryEn" rows="2" dir="ltr" maxlength="300"></textarea></label>
+    <label>روش اجرا<textarea data-key="methodFa" rows="4" maxlength="2500"></textarea></label>
+    <label>روش اجرا به انگلیسی<textarea data-key="methodEn" rows="4" dir="ltr" maxlength="2500"></textarea></label>
+    <label>نتایج، هر مورد در یک سطر<textarea data-key="outcomesFa" rows="4" maxlength="2500"></textarea></label>
+    <label>نتایج انگلیسی، هر مورد در یک سطر<textarea data-key="outcomesEn" rows="4" dir="ltr" maxlength="2500"></textarea></label>
+    <label>توضیحات تکمیلی<textarea data-key="faText" rows="6" maxlength="10000"></textarea></label>
+    <label>شرح انگلیسی<textarea data-key="enText" dir="ltr" rows="6" maxlength="10000"></textarea></label>
+    <div class="line"><img alt="تصویر کار" hidden><label class="upload"><input class="cover" type="file" accept="image/jpeg,image/png,image/webp,image/avif"><span>انتخاب تصویر</span></label><button class="clear" hidden>برداشتن تصویر</button></div>
+    <small>تصویر اختیاری، تا ۶ مگابایت</small>
+    <label class="upload"><input class="docs" type="file" multiple accept="application/pdf,application/zip,.zip,.pdf"><span>افزودن PDF یا ZIP</span></label>
+    <small>حداکثر ۸ پیوست، هر کدوم تا ۲۰ مگابایت</small>
+    <div class="attachments"></div>
+    <label>لینک پروژه<input type="url" placeholder="https://" data-key="link" dir="ltr" maxlength="1200"></label>
+    <label>لینک کد منبع<input type="url" placeholder="https://github.com/…" data-key="source" dir="ltr" maxlength="1200"></label>
+    <a class="permalink" target="_blank" rel="noopener">دیدن نسخهٔ ذخیره‌شده</a>
+  </article>
+</template>
+<template id="topic">
+  <article>
+    <div class="line"><b></b><div class="buttons"><button class="up">بالاتر</button><button class="down">پایین‌تر</button><button class="remove">حذف</button></div></div>
+    <div class="pair"><label>حوزه<input data-key="categoryFa" maxlength="100"></label><label>حوزهٔ انگلیسی<input data-key="categoryEn" maxlength="100" dir="ltr"></label></div>
+    <label>عنوان فارسی<input data-key="fa" maxlength="160"></label>
+    <label>عنوان انگلیسی<input data-key="en" maxlength="160" dir="ltr"></label>
+    <label>توضیح فارسی<textarea data-key="faText" rows="4" maxlength="1500"></textarea></label>
+    <label>توضیح انگلیسی<textarea data-key="enText" dir="ltr" rows="4" maxlength="1500"></textarea></label>
+  </article>
+</template>
+<script id="data" type="application/json">@@STATE@@</script>
+<script type="module" src="/admin.js"></script>
+</body>
+</html>

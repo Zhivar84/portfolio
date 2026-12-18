@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797546858781,
+      "tag": "0000_quiet_justice",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797547940313,
+      "tag": "0001_fine_jamie_braddock",
+      "breakpoints": true
+    }
+  ]
+}

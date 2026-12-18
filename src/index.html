@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%231b3942'/%3E%3Ccircle cx='30' cy='17' r='8' fill='%23ffe3a2'/%3E%3Cpath d='M3 38L18 15L26 28L32 23L45 38Z' fill='%23f5f9ed'/%3E%3C/svg%3E">
+<title>ژیوار | Zhivar</title>
+<meta name="theme-color" content="#182d42">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/noto-nastaliq-urdu.woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/public.css">
+</head>
+<body>
+<main id="zhivar" lang="fa" dir="rtl">
+  <div class="z-screen">
+    <canvas class="z-land" aria-hidden="true"></canvas>
+    <canvas class="z-air" aria-hidden="true"></canvas>
+    <header class="z-head">
+      <nav><a class="z-link" href="/work"></a><a class="z-link z-interests" href="/interests"></a><a class="z-link z-about" href="/about"></a></nav>
+      <div class="z-calendar">
+        <time dir="ltr"></time><span dir="auto"></span>
+      </div>
+    </header>
+    <div class="z-center">
+      <h1><span class="z-fa" dir="rtl" lang="fa"></span><span class="z-en" lang="en" dir="ltr"></span></h1>
+    </div>
+    <section class="z-gallery" hidden>
+      <div class="z-body">
+        <div class="z-intro" hidden></div>
+        <div class="z-focus" hidden></div>
+        <div class="z-projects" hidden>
+          <div class="project-head"><h2></h2></div>
+          <div class="z-grid"></div>
+          <article class="z-detail" hidden></article>
+        </div>
+      </div>
+    </section>
+    <footer class="z-foot">
+      <button class="z-weather" aria-expanded="false" aria-controls="forecast">
+        <span class="z-symbol"></span>
+        <span class="z-place"><bdi></bdi><small dir="auto"></small></span>
+      </button>
+      <button class="z-contact" aria-expanded="false" aria-controls="contact" hidden></button>
+      <button class="z-lang" type="button" lang="en">EN</button>
+    </footer>
+    <section id="contact" class="z-pop" hidden></section>
+    <section id="forecast" class="z-pop" hidden></section>
+    <!--OWNER_ENTRY-->
+  </div>
+</main>
+<script id="data" type="application/json">@@STATE@@</script>
+<script type="module" src="/view.js"></script>
+</body>
+</html>
