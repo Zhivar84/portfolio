@@ -147,60 +147,21 @@ function paint(){
     for(let i=0;i<=Math.ceil(W);i++)ctx.lineTo(i,f[i]);
     ctx.lineTo(W,yEnd);ctx.closePath();ctx.fillStyle=c;ctx.fill();
   }
-  // Render the crags from the same skyline at different depths. The lateral
-  // warp follows gullies downhill, so snowy shelves and cast shadows agree.
+  const peak=contour([[0,270],[.12,226],[.28,326],[.33,308],[.45,357],[.51,350],[.565,358],[.681,293],[.745,317],[.87,231],[.915,252],[1,215]],31);
+  // Keep the skyline continuous without exaggerating the valley on narrow screens.
+  const relief=Math.min(1,.34+W/950);
+  for(let i=0;i<peak.length;i++)peak[i]=307+(peak[i]-307)*relief;
   const snow=mix('#fffdf3','#9ebdd6',night);
-  const far=contour([[0,205],[.055,231],[.192,230],[.23,253],[.282,235],[.38,335],[.52,373],[.57,352],[.672,278],[.717,243],[.747,268],[.82,242],[.94,215],[1,218]],30);
-  const peak=contour([[0,267],[.052,245],[.113,204],[.145,239],[.167,231],[.21,269],[.266,298],[.30,279],[.376,342],[.49,394],[.57,368],[.647,308],[.69,321],[.775,253],[.796,264],[.871,215],[.923,261],[1,193]],26);
-  function massif(f,back){
-    const scale=Math.min(1.65,D,1900/W),w=Math.ceil(W*scale),height=Math.ceil(279*scale);
-    const canvas=document.createElement('canvas');
-    canvas.width=w;canvas.height=height;
-    const c=canvas.getContext('2d'),im=c.createImageData(w,height),pixels=im.data;
-    const random=seeded(back?713:513),noise=Float32Array.from({length:65536},()=>random()-.5);
-    function n(x,y){
-      const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;
-      const i=(a&255)+((b&255)<<8),j=(i+256)&65535;
-      return (noise[i]*(1-u)+noise[(i+1)&65535]*u)*(1-v)+(noise[j]*(1-u)+noise[(j+1)&65535]*u)*v;
+  ridge(peak,wash(247,Y,[[0,mix(haze,rock,.48)],[1,mix(haze,rock,.05)]]),Y);
+  for(let i=0;i<W;i+=1+Math.floor(rand()*6)){
+    const x=i,y=peak[x], d=(W/2-x)>0?1:-1, long=13+rand()*74;
+    poly([[x,y],[x+d*long*.52,y+long],[x+d*long*.19,y+long*.31],[x+d*5,y+8]],rock,rand()*.075);
+    const limit=(covered?365:287)+rand()*35;
+    if(y<limit){
+      const h=(limit-y)*(.2+.7*rand());
+      poly([[x,y],[x-d*5,peak[Math.min(Math.ceil(W),Math.max(0,x-d*5))]],[x-d*5+d*h*.37,y+h],[x+d*h*.24,y+h*.38],[x+d*h*.56,y+h*.82]],snow,(covered?.56:.3)*rand()+.07);
     }
-    const last=Math.ceil(W);
-    function slope(x,r){
-      const i=Math.round(x);
-      return (f[Math.min(last,i+r)]-f[Math.max(0,i-r)])/(2*r);
-    }
-    const shadow=rgb(mix(ink,rock,.46)),light=rgb(mix(rock,mix(haze,'#ffb070',sunset*.64),.8)),
-          glacier=rgb(mix(rock,mix('#b7cde0','#6181aa',night),.7)),sunlit=rgb(mix(snow,'#ffbd8b',sunset*(1-night)*.65)),fog=rgb(haze);
-    const lightDir=phase<.5?-1:1, snowline=back?290:covered?354:winter?329:s===0?288:s===2?254:230;
-    const size=Math.max(.56,Math.min(W/900,1.3));
-    for(let i=0;i<w;i++){
-      const x=i/scale,crest=f[Math.min(last,Math.floor(x))],lean=(x/W-.5)*.8;
-      for(let j=Math.max(0,Math.ceil((crest-171)*scale));j<height;j++){
-        const y=j/scale+171,d=y-crest;
-        const u=x+lean*d+size*(23*n(x/63,y/75)+6*n(x/17,y/18)+2.4*n(x/5,y/6));
-        const v=x+(u-x)*Math.min(d/28,1)*Math.min(1,x/85,(last-x)/85);
-        const grain=n(v*1.1,y*.68),flute=n(v/6,y/25),ledge=n(v/19,y/42);
-        const grade=slope(v,3)*.24+slope(v,11)*.35+slope(v,27)*.41;
-        const facet=grade*.49+ledge*.85+flute*.59+grain*.23;
-        const lighting=clamp(.45-lightDir*facet*(cloudy?.46:.81),.04,1);
-        const patch=snowline-y+ledge*43+flute*27+grain*14-17*Math.abs(facet)+9*sin(v*.067);
-        const cover=clamp((patch+5)/10,0,1)*clamp(1.25-Math.abs(facet)*.48,.08,1);
-        const mist=clamp((back?.53:.1)+(cloudy?.09:0)+(k===4?.18:0)+d*.0026+Math.max(0,y-282)*.0016,.08,.91);
-        const offset=(j*w+i)*4;
-        for(let l=0;l<3;l++){
-          const stone=shadow[l]+(light[l]-shadow[l])*lighting;
-          const ice=glacier[l]+(sunlit[l]-glacier[l])*lighting;
-          pixels[offset+l]=(stone+(ice-stone)*cover)*(1-mist)+fog[l]*mist;
-        }
-        pixels[offset+3]=255;
-      }
-    }
-    c.putImageData(im,0,0);ctx.globalAlpha=1;
-    ctx.drawImage(canvas,0,171,W,279);
   }
-  massif(far,true);
-  for(let i=0;i<8;i++)cloud(rand()*W,280+rand()*65,W*.4,33,haze,.13);
-  massif(peak,false);
-  for(let i=0;i<9;i++)cloud(rand()*W,305+rand()*59,W*.37,32,haze,k===4?.23:.09);
   rand=seeded(110);
   const ranges=[
     [[0,268],[.10,300],[.18,291],[.36,372],[.49,407],[.63,369],[.71,363],[.845,302],[.92,326],[1,267]],
@@ -229,20 +190,13 @@ function paint(){
   };
   ranges.forEach((arr,j)=>{
     const f=contour(arr,23-j*4),t=[.38,.56,.69,.84][j];
-    const c=mix(haze,j<2?mix(rock,ink,.48):mix(hills,ink,.33),t);
-    const foggy=k===4||rainy;
-    ridge(f,wash(300+j*28,Y,[[0,c],[1,mix(haze,c,(foggy?.14:.24)+j*.17)]]),Y+1);
+    const c=mix(haze,j<2?rock:hills,t);
+    ridge(f,wash(300+j*28,Y,[[0,c],[1,mix(haze,c,.29+j*.15)]]),Y+1);
     for(let x=0;x<W;x+=rand()*2.9+1){
       const y=f[Math.floor(x)];
       if(j>0) pine(x,y+1.7,1+rand()*(j*2.9+2),c,.58);
     }
-    for(let i=0;i<8;i++)cloud(rand()*W,355+j*19+rand()*41,130+rand()*340,14+rand()*25,haze,foggy?.17:.067);
-    if(j===0&&covered){
-      for(let i=0;i<W;i+=2){
-        const y=f[i],d=Math.max(0,350-y);
-        line(i,y,i+(i<W/2?1:-1)*d*.21,y+d*rand()*.5,snow,2,.19);
-      }
-    }
+    for(let i=0;i<5;i++)cloud(rand()*W,360+j*19+rand()*42,180+rand()*310,17+rand()*30,haze,.08);
   });
   // Lake, streaks of reflected light, and low islands.
   rect(0,Y,W,H-Y,wash(Y,H,[[0,mix(haze,water,.32)],[.42,water],[1,mix(water,ink,.6)]]));
