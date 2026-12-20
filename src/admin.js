@@ -2,7 +2,7 @@ import {soundtrack,matchRule} from '/sound.js';
 import {solarTimes,skyName} from '/weather.js';
 import {channels} from '/contacts.js';
 const $=s=>document.querySelector(s);
-const {setup}=JSON.parse($('#data').textContent);
+const {setup,hub}=JSON.parse($('#data').textContent);
 if(setup){
   $('#entryTitle').textContent='ساخت رمز مدیریت';
   $('#verify').hidden=$('#setupNote').hidden=false;
@@ -471,4 +471,16 @@ $('#save').onclick=async()=>{
   }catch(e){warn(e.message,true)}finally{saving=false;busy()}
 };
 
+}
+
+if(hub){
+  document.querySelector('.entry').hidden=true
+  fetch('/api/admin/current').then(async response=>{
+    if(!response.ok)throw Error()
+    const cfg=await response.json()
+    $('header').hidden=$('main').hidden=false
+    initialize(cfg,'session')
+    const home=document.querySelector('a[href="/"]')
+    if(home){home.removeAttribute('target');home.textContent='خانه'}
+  }).catch(()=>location.replace('/'))
 }

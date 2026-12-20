@@ -1,0 +1,15 @@
+#zhivar[data-work=true] #hub{display:none}
+#hub{position:absolute;bottom:max(16vh,calc(var(--base) + 60px));z-index:3;left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:8px;gap:6px;border-radius:26px;background:#10263389;backdrop-filter:blur(24px);box-shadow:0 10px 38px #091e3120;border:1px solid #ffffff36;color:#fff}
+#hub a,#hub button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;border-radius:19px;width:clamp(60px,17vw,86px);height:clamp(64px,17vw,82px);text-decoration:none;font:500 12px Manrope,sans-serif;color:inherit;background:#ffffff0b;transition:.18s}
+#hub a:hover,#hub button:hover{background:#ffffff24;transform:translateY(-3px)}
+#hub svg{stroke-width:1.55}
+#hub button{width:32px;background:transparent}
+#personal{position:fixed;inset:0;margin:auto;padding:24px;width:min(410px,90vw);border-radius:24px;color:#f4f8ff;background:#142b38f5;border:1px solid #ffffff28;font:15px/2 Vazirmatn,sans-serif}
+#personal::backdrop{background:#08162770;backdrop-filter:blur(7px)}
+#personal form{float:left}
+#personal button,#personal summary{cursor:pointer;border:0;border-radius:12px;padding:8px 12px;background:#ffffff12;margin:6px 0;color:inherit;font:inherit}
+#personal #exit{color:#ffb4ad}
+#devices p{font-size:12px;overflow-wrap:anywhere;border-bottom:1px solid #ffffff20}
+@media(max-height:650px){#hub{bottom:calc(var(--base) + 46px)}#hub a,#hub button{height:52px;gap:2px}#hub svg{width:18px}}
+@media(max-height:465px){#hub{bottom:48px}#hub a span{display:none}#hub a,#hub button{height:32px}}
+@media(max-width:365px){#hub{gap:2px}#hub a{width:58px}}

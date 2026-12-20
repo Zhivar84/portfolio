@@ -1,3 +1,4 @@
+import {createHub} from './hub.mjs';
 // Self-hosted Node 24 entry point. Run behind an HTTPS reverse proxy on the same host.
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
@@ -13,7 +14,8 @@ const port=Number(process.env.PORT||3824);
 const origin=new URL(process.env.SITE_ORIGIN||'http://127.0.0.1:'+port);
 if(origin.protocol!=='https:'&&!(origin.protocol==='http:'&&['127.0.0.1','localhost'].includes(origin.hostname)))throw Error('Use HTTPS for your public origin.');
 const password=process.env.ADMIN_GATE_PASSWORD||'';
-if(password.length<20)throw Error('Set a random ADMIN_GATE_PASSWORD (at least 20 characters) before starting.');
+const suite=process.env.HUB_MODE==='1';
+if(!suite&&password.length<20)throw Error('Set a random ADMIN_GATE_PASSWORD (at least 20 characters) before starting.');
 const gate=Buffer.from('Basic '+Buffer.from('admin:'+password).toString('base64'));
 const data=resolve(process.env.DATA_DIR||'data');
 process.umask(0o077);
@@ -59,12 +61,16 @@ const BUCKET={
   }
 };
 const env={DB,BUCKET,PORTFOLIO_OWNER:'owner@localhost'};
+const hub=suite?createHub(sqlite,origin,worker,env):null;
+env.HUB_MODE=suite;
 createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,origin);
     if(url.origin!==origin.origin){res.writeHead(400);res.end();return}
     const auth=Buffer.from(req.headers.authorization||'');
-    const owner=auth.length===gate.length&&timingSafeEqual(auth,gate);
+    const token=hub?.session(req);
+    if(hub&&await hub.handle(req,res,url,token))return;
+    const owner=hub?Boolean(token):auth.length===gate.length&&timingSafeEqual(auth,gate);
     if(!owner&&/^\/(?:admin(?:\/|\.|$)|api\/admin(?:\/|$))/.test(url.pathname)){
       res.writeHead(401,{'WWW-Authenticate':'Basic realm="Portfolio admin"','Cache-Control':'no-store'});res.end();return;
     }
@@ -73,7 +79,9 @@ createServer(async(req,res)=>{
     for(const key of ['origin','content-type','content-length','x-panel','x-zhivar','range']){
       if(req.headers[key])headers.set(key,req.headers[key]);
     }
+    if(hub)headers.delete('x-panel');
     if(owner){
+      if(hub)headers.set('x-panel',token);
       headers.set('oai-authenticated-user-id','local-owner');
       headers.set('oai-authenticated-user-email',env.PORTFOLIO_OWNER);
     }
@@ -93,4 +101,4 @@ createServer(async(req,res)=>{
     if(!res.headersSent)res.writeHead(500);
     res.end();
   }
-}).listen(port,'127.0.0.1',()=>console.log('Portfolio listening on 127.0.0.1:'+port));
+}).listen(port,process.env.BIND_ADDRESS||'127.0.0.1',()=>console.log('Portfolio listening on 127.0.0.1:'+port));

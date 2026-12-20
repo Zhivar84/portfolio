@@ -1,0 +1,69 @@
+name: zhivar
+x-service: &base
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging:
+    options: {max-size: "10m", max-file: "3"}
+x-app: &app
+  <<: *base
+  healthcheck:
+    test: ["CMD", "python", "-c", "import os,urllib.request as u;u.urlopen(u.Request('http://127.0.0.1:8000/',headers={'X-Hub-Key':os.environ['HUB_KEY']}),timeout=4)"]
+    interval: 10s
+    timeout: 6s
+    retries: 5
+    start_period: 10s
+services:
+  portfolio:
+    <<: *base
+    image: zhivar-portfolio:${RELEASE}
+    env_file: [./portfolio.env]
+    environment:
+      PLANNER_URL: http://planner:8000
+      MONEY_URL: http://money:8000
+      STORAGE_URL: http://storage:8000
+    volumes: ["./data/portfolio:/data"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3824/login').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 10s
+  planner:
+    <<: *app
+    image: zhivar-planner:${RELEASE}
+    env_file: [./planner.env]
+    volumes: ["./data/planner:/data"]
+  money:
+    <<: *app
+    image: zhivar-money:${RELEASE}
+    env_file: [./money.env]
+    volumes: ["./data/money:/data"]
+  storage:
+    <<: *app
+    image: zhivar-storage:${RELEASE}
+    env_file: [./storage.env]
+    environment:
+      TELEGRAM_ENV: /data/telegram.env
+      TELEGRAM_SOCKS_HOST: ${SOCKS_HOST:-}
+    volumes: ["./data/storage:/data"]
+    networks: [default,tunnel]
+  tunnel:
+    user: "10001:10001"
+    <<: *base
+    image: ghcr.io/sagernet/sing-box:v1.12.22
+    profiles: [proxy]
+    command: ["run","-c","/etc/sing-box/config.json"]
+    networks: [tunnel]
+    volumes: ["./tunnel.json:/etc/sing-box/config.json:ro"]
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80","443:443","443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","./certificates:/data","./caddy-config:/config"]
+networks:
+  tunnel: {}

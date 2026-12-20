@@ -326,6 +326,7 @@ async function route(req,env){
     return json({error:'نشانی نامعتبر'},404);
   }
   if(!['HEAD','GET'].includes(req.method))return new Response(null,{status:405});
+  if(path==='/api/admin/current'&&env.HUB_MODE)return json(await readData(env));
   if(path==='/api/admin/cities')return findCity(url.searchParams.get('q')?.trim());
   if(path==='/api/admin/weather'){
     if(!url.searchParams.get('lat')||!url.searchParams.get('lon'))problem('مختصات لازم است.');
@@ -343,8 +344,10 @@ async function route(req,env){
       settings.data=forVisitors(settings.data);
       if(project&&!settings.data.works.some(w=>w.id===project[1]))return Response.redirect(new URL('/work',url).toString(),302);
     }
-    const dot=owner&&!url.searchParams.has('preview')?'<a href="/admin" class="z-dot" aria-label="ورود به مدیریت"></a>':'';
-    const body=assets[path==='/admin'?'/admin.html':'/index.html'].replace('<!--OWNER_ENTRY-->',dot).replace('@@STATE@@',()=>JSON.stringify(settings).replaceAll('<','\\u003c'));
+    if(env.HUB_MODE&&path==='/admin')settings.hub=true;
+    const dot=env.HUB_MODE?(url.searchParams.has('preview')?'':owner?assets['/hub.html']:'<a href="/login" class="z-dot" aria-label="ورود به مدیریت"></a>'):owner&&!url.searchParams.has('preview')?'<a href="/admin" class="z-dot" aria-label="ورود به مدیریت"></a>':'';
+    let body=assets[path==='/admin'?'/admin.html':'/index.html'].replace('<!--OWNER_ENTRY-->',dot).replace('@@STATE@@',()=>JSON.stringify(settings).replaceAll('<','\\u003c'));
+    if(env.HUB_MODE)body=body.replace('</head>','<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script defer src="/install.js"></script></head>');
     return new Response(body,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff'}});
   }
   return asset(path);

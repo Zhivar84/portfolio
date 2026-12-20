@@ -1,0 +1,60 @@
+import os
+from pathlib import Path
+from unittest.mock import patch
+import tempfile
+import unittest
+import subprocess
+import sqlite3
+import tarfile
+import manage
+from proxy import config
+
+
+class Installer(unittest.TestCase):
+    def setUp(self):
+        old=Path.cwd()
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(os.chdir,old)
+        self.addCleanup(setattr,manage,'ROOT',manage.ROOT)
+        os.chdir(temp.name)
+        manage.ROOT=Path.cwd()
+        with patch('builtins.input',return_value='example.test'),patch('getpass.getpass',return_value='test-only-password'),patch('os.chown'):
+            manage.configure()
+
+    def test_bad_release(self):
+        manage.set_env(RELEASE='stable')
+        with patch.object(manage,'run',return_value='a'*40), patch.object(manage,'verify',side_effect=[subprocess.CalledProcessError(1,'verify'),None]) as check:
+            with self.assertRaises(subprocess.CalledProcessError):
+                manage.update()
+            self.assertEqual(check.call_args_list[-1].args,('stable',))
+            self.assertEqual(manage.settings()['RELEASE'],'stable')
+            self.assertEqual(manage.settings()['REJECTED'],check.call_args_list[0].args[0])
+            manage.update()
+            self.assertEqual(check.call_count,2)
+
+    def test_snapshot(self):
+        db=sqlite3.connect('data/money/Money.sqlite3')
+        db.execute('create table amounts (n integer)')
+        db.execute('insert into amounts values (42)')
+        db.commit()
+        db.close()
+        Path('data/storage/telegram.session').touch()
+        manage.backup()
+        with tarfile.open(next(Path('backups').glob('*.tar.gz'))) as f:
+            self.assertFalse(any('session' in p for p in f.getnames()))
+            blob=f.extractfile('./money/Money.sqlite3').read()
+            con=sqlite3.connect(':memory:')
+            con.deserialize(blob)
+            self.assertEqual(con.execute('select * from amounts').fetchone()[0],42)
+            con.close()
+
+    def test_proxy(self):
+        link='vless://00000000-0000-4000-8000-000000000000@example.test:443?security=tls&type=ws&path=%2Fa'
+        self.assertEqual(config(link)['outbounds'][0]['transport']['path'],'/a')
+        with self.assertRaises(ValueError):
+            config(link.replace('ws','unknown'))
+
+
+if __name__=='__main__':
+    unittest.main()

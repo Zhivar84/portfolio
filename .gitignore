@@ -7,3 +7,9 @@ data/
 *.sqlite*
 *.db
 *.db-*
+__pycache__/
+*.pyc
+*.env
+tunnel.json
+candidate.json
+backups/

@@ -1,0 +1,17 @@
+{$DOMAIN} {
+  encode zstd gzip
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy same-origin
+  }
+  reverse_proxy portfolio:3824
+}
+planner.{$DOMAIN} {
+  redir https://{$DOMAIN}/apps/planner/ 302
+}
+money.{$DOMAIN} {
+  redir https://{$DOMAIN}/apps/money/ 302
+}
+storage.{$DOMAIN} {
+  redir https://{$DOMAIN}/apps/storage/ 302
+}
