@@ -48,14 +48,19 @@ function paint(){
   }
 
   const {night,sunset,phase}=state;
-  top=mix(mix(top,'#7f95bd',sunset),'#081528',night);
-  haze=mix(mix(haze,'#ffb175',sunset),cloudy?'#3b5769':'#526d80',night);
-  rock=mix(mix(rock,'#93647b',sunset),'#1c3149',night);
+  const warmth=sunset*(rainy?.34:1);
+  top=mix(mix(top,'#253262',warmth),'#091634',night);
+  haze=mix(mix(haze,'#ff885e',warmth),cloudy?'#3b5769':'#58699b',night);
+  rock=mix(mix(rock,'#4a284d',warmth),'#1c3149',night);
   hills=mix(hills,'#132d3a',night);
   bank=mix(bank,winter?'#7591ab':mix(bank,'#132435',.76),night);
   ink=mix(ink,'#091922',night);leaf=mix(leaf,'#1a3550',night*(winter?.45:.71));
   water=mix(mix(water,'#e6a692',sunset),'#264657',night);
   if(rainy){bank=mix(bank,ink,.46);leaf=mix(leaf,ink,.25);water=mix(water,ink,.18)}
+  hills=mix(hills,'#181e42',warmth);
+  ink=mix(ink,'#09162d',Math.max(warmth,night));
+  bank=mix(bank,'#41243b',warmth*.85);
+  water=mix(water,'#592e58',warmth);
   const ctx=land.getContext('2d');
   ctx.setTransform(D,0,0,D,0,0);
   let rand=seeded(25193);
@@ -78,20 +83,22 @@ function paint(){
     g.addColorStop(0,c);g.addColorStop(1,c+'00');rect(x-r,y-r,2*r,2*r,g,a);
   };
 
-  const small=W<600, Y=449, sx=W*(.095+.81*phase), sy=300-193*sin(pi*phase);
+  const small=W<600, Y=449, sx=W*(.20+.60*phase), sy=small?194-87*sin(pi*phase):273-159*sin(pi*phase);
   const pale=dark?'#fbefd8':'#fff9df';
   rect(0,0,W,H,wash(0,Y,[[0,top],[.58,mix(top,haze,.82-.38*night)],[.9,haze],[1,mix(haze,rock,.17)]]));
   glow(W*.49,265,Math.min(330,W*.6),haze,.54*(1-night));
-  glow(sx,sy,175,'#ffb270',sunset*.63);
+  rect(0,0,W,Y,wash(0,Y,[[0,'#0e1a3b'],[.32,'#563458'],[.53,'#e34c58'],[.68,'#ff9b61'],[1,'#ffbd91']]),warmth);
+  glow(sx,sy,215,'#ff5839',warmth*.96);
+  glow(sx,sy,96,'#ffb050',warmth*.78);
   const skyRand=seeded(1922);
   for(let i=0;i<(cloudy?60:230);i++){
     const x=skyRand()*W,y=skyRand()*355,r=.32+skyRand()*.67;
     oval(x,y,r,r,'#fcfaff',(.1+skyRand()*.85)*(1-y/430)*night);
   }
   {
-    const r=(small?17:26)*(dark?.78:1),a=rainy||k===3?.40:cloudy?.71:1;
+    const r=(small?19:28)*(dark?.84:1+warmth*.42),a=rainy||k===3?.40:cloudy?.71:1;
     glow(sx,sy,r*5,dark?'#b9daff':'#ffefbc',a*.48);
-    oval(sx,sy,r,r,pale,a*.96);
+    oval(sx,sy,r,r,wash(sy-r,sy+r,[[0,pale],[1,mix(pale,'#ff9142',warmth)]]),a*.98);
     if(dark) for(let j=0;j<12;j++) oval(sx+(skyRand()-.5)*r*1.1,sy+(skyRand()-.5)*r*1.1,skyRand()*3,skyRand()*4,'#b5a799',.16*a);
   }
   // Stamp one soft brush per color instead of allocating a gradient for every stroke.
@@ -122,9 +129,20 @@ function paint(){
   }
   if(cloudy) for(let i=0;i<11;i++)cloud(rand()*W,rand()*173,260+rand()*230,50+rand()*155,dark?'#1b3245':'#758da1',.085);
   if(cloudy)rect(0,0,W,160,wash(0,160,[[0,dark?'#08152888':'#ebf3fc84'],[.52,dark?'#08152855':'#ebf3fc60'],[1,dark?'#08152800':'#ebf3fc00']]));
+  if(warmth>.04||night>.5){
+    const trace=seeded(186);
+    for(let i=0;i<32;i++){
+      const x=trace()*W,y=70+trace()*190,w=24+trace()*140,h=1+trace()*7;
+      const tint=mix('#ff8766','#829fc6',night);
+      for(let j=0;j<14;j++){
+        const dx=(trace()-.5)*w*1.6;
+        oval(x+dx,y-dx*.09+trace()*h,w*trace()*.46,.25+h*trace()*.34,tint,(.025+trace()*.085)*(warmth+.22*night),-.09);
+      }
+    }
+  }
   rand=seeded(10423);
   if(cloudy){
-    const r=(small?17:26)*(dark?.78:1);
+    const r=(small?19:28)*(dark?.84:1+warmth*.42);
     glow(sx,sy,r*2.45,pale,.18);
     oval(sx,sy,r,r,pale,dark?.51:.32);
   }
@@ -151,7 +169,7 @@ function paint(){
   // Keep the skyline continuous without exaggerating the valley on narrow screens.
   const relief=Math.min(1,.34+W/950);
   for(let i=0;i<peak.length;i++)peak[i]=307+(peak[i]-307)*relief;
-  const snow=mix('#fffdf3','#9ebdd6',night);
+  const snow=mix(mix('#fffdf3','#ff9573',warmth),'#9ebdd6',night);
   ridge(peak,wash(247,Y,[[0,mix(haze,rock,.48)],[1,mix(haze,rock,.05)]]),Y);
   for(let i=0;i<W;i+=1+Math.floor(rand()*6)){
     const x=i,y=peak[x], d=(W/2-x)>0?1:-1, long=13+rand()*74;
@@ -206,6 +224,11 @@ function paint(){
     const shade=rand()>.52?haze:ink;
     rect(x,y,rand()*(24+v*46),.22+rand()*.87,bright?pale:shade,(bright?.36:.12)*rand());
   }
+  const shimmer=seeded(90);
+  for(let i=0;i<330;i++){
+    const d=shimmer(),dx=(shimmer()-.5)*(12+d*79);
+    rect(sx+dx,Y+d*109,shimmer()*16,.2+shimmer(),i%3?'#ffc078':'#ff7057',warmth*shimmer()*.75);
+  }
   // The moving reflection should never change the trees on shore.
   rand=seeded(167);
   for(let side=0;side<2;side++){
@@ -226,7 +249,7 @@ function paint(){
   // A small timber cabin on the headland.
   const cx=W*(small?.81:.79),cy=465,sc=small?.67:.86;
   ctx.save();ctx.translate(cx,cy);ctx.scale(sc,sc);
-  const roof=covered?snow:dark?'#57383a':'#b8522f',wood=dark?'#382b2b':'#e9cda3',lit=dark?'#ffcd74':'#ffc263';
+  const roof=covered?snow:dark||warmth>.45?'#57383a':'#b8522f',wood=dark||warmth>.45?'#382b2b':'#e9cda3',lit=dark?'#ffcd74':'#ffc263';
   for(let j=0;j<12;j++)pine(38+rand()*107,12,38+rand()*55,ink,.84,covered);
   for(let j=0;j<5;j++)pine(-58+rand()*25,6,21+rand()*26,ink,.9,covered);
   rect(10,-47,6,19,ink);rect(9,-48,8,3,ink);
@@ -236,7 +259,7 @@ function paint(){
   line(-37,-19,-17,-43,ink,3);line(-17,-43,1,-20,ink,2.6);line(0,-20,38,-20,ink,1.8);
   rect(-21,-13,9,15,ink);rect(-18,-11,4,6,lit);
   for(let i=0;i<2;i++){rect(5+15*i,-15,9,10,ink);rect(6+15*i,-14,7,8,lit);rect(9+15*i,-14,.7,8,ink)}
-  if(dark)glow(16,-10,28,lit,.5);
+  if(dark||warmth>.45)glow(16,-10,28,lit,.5);
   line(-48,2,64,2,ink,4);
   for(let i=0;i<38;i++)rect(-33+rand()*66,9+rand()*29,rand()*10,1,i%2===0?roof:lit,.37*rand());
   ctx.restore();
@@ -594,7 +617,7 @@ function tick(force=false){
     paintKey=key;
     Object.assign(state,lightAt(now,p));
     if(seasonOverride!==null)state.season=seasonOverride;
-    root.dataset.dark=state.dark;
+    root.dataset.dark=state.dark;root.dataset.bright=state.night<.35&&state.sunset<.54;
     if(canvasSize)queuePaint();
   }else if(!force)return;
   if(updatePlayer)updatePlayer(solarTimes(model.city,condition,now),skyName(condition));
@@ -788,13 +811,14 @@ function gallery(){
   scroller.hidden=!inside;$('.z-center').hidden=inside;root.dataset.work=inside;
   $('.z-intro').hidden=!isAbout;$('.z-projects').hidden=!isWork;
   $('.z-focus').hidden=!isFocus;
-  $('.z-interests').href=isFocus?'/':'/interests';
-  $('.z-interests').textContent=isFocus?tr('خانه','Home'):tr('علایق','Interests');
+  const primary=$('.z-link');
+  primary.href=inside?'/':'/work';
+  primary.textContent=inside?tr('بازگشت','Back'):tr('کارها','Works');
+  $('.z-interests').hidden=inside;
+  $('.z-about').hidden=inside;
+  $('.z-interests').textContent=tr('علایق','Interests');
+  $('.z-about').textContent=tr('دربارهٔ من','About me');
   if(isFocus)focusAreas();
-  $('.z-link').href=isWork?'/':'/work';
-  $('.z-link').textContent=isWork?tr('خانه','Home'):tr('کارها','Works');
-  $('.z-about').href=isAbout?'/':'/about';
-  $('.z-about').textContent=isAbout?tr('خانه','Home'):tr('دربارهٔ من','About me');
   if(isAbout)about();
   if(isWork)work();
   const label=isFocus?tr('علایق','Interests'):isAbout?tr('دربارهٔ من','About me'):isWork?(items[chosen]?projectTitle(items[chosen]):tr('کارهای من','My work')):'';

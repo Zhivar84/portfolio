@@ -221,3 +221,13 @@ h1{display:flex;align-items:center;flex-direction:column;gap:clamp(18px,3.3vw,32
 #listening [aria-pressed=true] span{background:var(--ink);color:var(--paper)}
 #listening .row a{min-width:36px;text-align:center;padding:9px 0}
 #listening output{display:block;font-size:13px;margin:8px 0}
+
+/* Preserve contrast as the landscape shifts from daylight to dusk. */
+.z-land{filter:saturate(1.3) contrast(1.08)}
+#zhivar[data-work=false]:not([data-bright=true]) .z-head,
+#zhivar[data-work=false]:not([data-bright=true]) h1{color:#fff7ea;text-shadow:0 2px 12px #17244085,0 1px 5px #08153640}
+#zhivar[data-work=false] .z-screen::after{opacity:1;background:linear-gradient(#050f2773,transparent 23%,transparent 59%,#090f2410 73%,#060c1bd9)}
+#zhivar[data-bright=true][data-work=false] .z-screen::after{background:linear-gradient(#ffffff25,transparent 25%,transparent 65%,#060c1bea)}
+#zhivar[data-work=true] .z-link[href="/"]{gap:8px;opacity:1}
+#zhivar[data-work=true] .z-link[href="/"]::before{content:"";width:8px;height:8px;border-block-start:2px solid;border-inline-start:2px solid;transform:rotate(45deg)}
+#zhivar[lang=en][data-work=true] .z-link[href="/"]::before{transform:rotate(-45deg)}
