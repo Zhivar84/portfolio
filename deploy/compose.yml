@@ -57,11 +57,11 @@ services:
   tunnel:
     user: "10001:10001"
     <<: *base
-    image: ghcr.io/sagernet/sing-box:v1.12.22
+    image: ${TUNNEL_IMAGE:-ghcr.io/sagernet/sing-box:v1.12.22}
     profiles: [proxy]
-    command: ["run","-c","/etc/sing-box/config.json"]
+    command: ["run","-c","/config.json"]
     networks: [tunnel]
-    volumes: ["./tunnel.json:/etc/sing-box/config.json:ro"]
+    volumes: ["./tunnel.json:/config.json:ro"]
   web:
     image: ${CADDY_IMAGE:-caddy:2-alpine}
     restart: unless-stopped

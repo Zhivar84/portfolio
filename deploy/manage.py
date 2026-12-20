@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 import datetime
+import io
+import zipfile
 from urllib.request import urlopen
 from http.client import HTTPException
 import fcntl
@@ -80,33 +82,132 @@ def configure():
     print('DNS records needed:',domain,*(name+'.'+domain for name in ('planner','money','storage')))
 
 
+XRAY_VERSION = 'v26.11.9'
+XRAY_BIN = {
+    'x86_64': ('64','b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82'),
+    'aarch64': ('arm64-v8a','64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be')
+}
+
+
+def xray_image():
+    image='zhivar-xray:'+XRAY_VERSION
+    try:
+        run('docker','image','inspect',image,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        return image
+    except subprocess.CalledProcessError:
+        pass
+    if os.uname().machine not in XRAY_BIN:
+        raise SystemExit('XHTTP requires amd64 or arm64.')
+    arch,digest=XRAY_BIN[os.uname().machine]
+    url=f'https://github.com/XTLS/Xray-core/releases/download/{XRAY_VERSION}/Xray-linux-{arch}.zip'
+    print('Downloading Xray from GitHub…',flush=True)
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        root=Path(folder)
+        with urlopen(url,timeout=90) as response:
+            archive=response.read(64*1024**2)
+        if hashlib.sha256(archive).hexdigest()!=digest:
+            raise SystemExit('Xray checksum mismatch. Installation stopped.')
+        with zipfile.ZipFile(io.BytesIO(archive)) as package:
+            package.extract('xray',root)
+        (root/'xray').chmod(0o755)
+        (root/'Dockerfile').write_text('FROM scratch\nCOPY xray /xray\nENTRYPOINT ["/xray"]\n')
+        run('docker','build','-t',image,folder)
+    return image
+
+
+PROBE = """
+import httpx, os, sys, time
+host=sys.argv[1] or os.environ.get('TELEGRAM_SOCKS_HOST')
+if not host:
+    sys.exit(1)
+for attempt in range(3):
+    try:
+        with httpx.Client(proxy='socks5://'+host+':1080',trust_env=False,timeout=12) as client:
+            response=client.get('https://api.telegram.org/')
+            if response.status_code in (200,301,302,307,308):
+                sys.exit(0)
+    except httpx.HTTPError:
+        pass
+    time.sleep(1)
+sys.exit(1)
+"""
+
+
+def check_proxy(host=''):
+    print('Testing Telegram HTTPS from Storage via SOCKS…',flush=True)
+    try:
+        compose('exec','-T','storage','python','-c',PROBE,host,timeout=65)
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
+        raise SystemExit('Telegram unreachable through proxy. Check the link, server time and network. No token requested.') from None
+    print('Telegram HTTPS OK via proxy.')
+
+
 def proxy():
-    link=getpass.getpass('VLESS link (blank for direct Telegram): ').strip()
-    if link:
-        try:
-            doc=config(link)
-        except (ValueError,TypeError,KeyError,AttributeError):
-            raise SystemExit('Unsupported link. Use VLESS with TLS or Reality and TCP, WS or gRPC.') from None
-        write('candidate.json',json.dumps(doc))
-        try:
-            run('docker','run','--rm','-v',str(ROOT/'candidate.json')+':/config.json:ro',
-                PROXY,'check','-c','/config.json',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        except subprocess.CalledProcessError:
-            raise SystemExit('Proxy validation or image download failed. Previous settings kept.') from None
-        os.chown('candidate.json',10001,10001)
-        Path('candidate.json').replace('tunnel.json')
-        set_env(COMPOSE_PROFILES='proxy',SOCKS_HOST='tunnel')
-        compose('up','-d','--force-recreate','tunnel')
-    else:
+    link=getpass.getpass('VLESS link (hidden, blank for direct Telegram): ').strip()
+    if not link:
         if settings().get('SOCKS_HOST'):
+            if input('Disable proxy and connect directly? [y/N] ').lower()!='y':
+                return
             compose('rm','-sf','tunnel')
-        set_env(COMPOSE_PROFILES='',SOCKS_HOST='')
+        set_env(COMPOSE_PROFILES='',SOCKS_HOST='',TUNNEL_IMAGE='')
         Path('tunnel.json').unlink(missing_ok=True)
-    if settings()['RELEASE']!='initial':
         compose('up','-d','--force-recreate','storage')
+        return
+    try:
+        doc=config(link)
+    except (ValueError,TypeError,KeyError,AttributeError):
+        raise SystemExit('Invalid VLESS link. Check TLS/Reality, XHTTP mode, key, short ID and extra.') from None
+    use_xray='streamSettings' in doc['outbounds'][0]
+    candidate=ROOT/'candidate.json'
+    name='zhivar-check-'+secrets.token_hex(5)
+    try:
+        image=xray_image() if use_xray else PROXY
+        write(candidate,json.dumps(doc))
+        os.chown(candidate,10001,10001)
+        args=['docker','run','--rm','--read-only','--cap-drop=ALL','--user','10001:10001',
+              '--security-opt','no-new-privileges:true','-v',str(candidate)+':/config.json:ro']
+        validate=['run','-test'] if use_xray else ['check']
+        run(*args,'--network','none',image,*validate,'-c','/config.json',
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        run(*args,'-d','--name',name,'--network','zhivar_tunnel',image,'run','-c','/config.json',
+            stdout=subprocess.DEVNULL)
+        try:
+            check_proxy(name)
+        finally:
+            subprocess.run(['docker','rm','-f',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        previous_env=Path('.env').read_text()
+        previous=Path('tunnel.json').read_text() if Path('tunnel.json').is_file() else None
+        candidate.replace('tunnel.json')
+    except (subprocess.CalledProcessError,OSError,HTTPException,zipfile.BadZipFile):
+        raise SystemExit('Proxy download, validation or startup failed. Previous settings kept.') from None
+    finally:
+        candidate.unlink(missing_ok=True)
+    try:
+        set_env(COMPOSE_PROFILES='proxy',SOCKS_HOST='tunnel',TUNNEL_IMAGE=image)
+        compose('up','-d','--force-recreate','tunnel')
+        compose('up','-d','--force-recreate','--wait','storage')
+        check_proxy()
+    except (subprocess.CalledProcessError,SystemExit,KeyboardInterrupt):
+        print('Activation failed. Restoring prior proxy settings.')
+        try:
+            compose('rm','-sf','tunnel')
+        except subprocess.CalledProcessError:
+            print('Could not remove temporary tunnel. Check Docker status.')
+        write('.env',previous_env)
+        if previous is not None:
+            write('tunnel.json',previous)
+            os.chown('tunnel.json',10001,10001)
+        else:
+            Path('tunnel.json').unlink(missing_ok=True)
+        if settings().get('SOCKS_HOST'):
+            compose('up','-d','--force-recreate','tunnel')
+        compose('up','-d','--force-recreate','storage')
+        raise SystemExit('Proxy was not activated. No token requested.') from None
 
 
 def telegram():
+    if settings().get('SOCKS_HOST'):
+        check_proxy()
     compose('stop','storage')
     try:
         compose('run','--rm','--no-deps','storage','python','telegram_setup.py')
@@ -281,9 +382,14 @@ def main(action):
         fcntl.flock(lock,fcntl.LOCK_EX)
         if action=='install':
             configure()
-            if settings()['RELEASE']=='initial' and input('Configure a Telegram proxy now? [y/N] ').lower()=='y':
-                proxy()
             update(install=True)
+            if input('Configure a Telegram proxy now? [y/N] ').lower()=='y':
+                try:
+                    proxy()
+                except SystemExit as error:
+                    print(error)
+                    print('Retry with sudo zhivar proxy && sudo zhivar telegram')
+                    return
             if input('Link Telegram now? [y/N] ').lower()=='y':
                 try:
                     telegram()
@@ -294,6 +400,8 @@ def main(action):
         elif action=='retry':
             set_env(REJECTED='')
             update()
+        elif action=='proxy-test':
+            check_proxy()
         elif action=='proxy':
             proxy()
         elif action=='telegram':
@@ -311,7 +419,7 @@ def main(action):
         elif action in ('pause','resume'):
             run('systemctl','disable' if action=='pause' else 'enable','--now','zhivar-update.timer')
         else:
-            print('status | update | retry | pause | resume | backup | rollback | restart | telegram | proxy')
+            print('status | update | retry | pause | resume | backup | rollback | restart | telegram | proxy | proxy-test')
 
 
 if __name__=='__main__':

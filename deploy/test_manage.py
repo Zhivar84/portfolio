@@ -76,6 +76,34 @@ class Installer(unittest.TestCase):
             self.assertEqual(con.execute('select * from amounts').fetchone()[0],42)
             con.close()
 
+    def test_xhttp(self):
+        link=('vless://00000000-0000-4000-8000-000000000000@example.test:443?security=reality'
+              '&type=xhttp&path=%2Fa%3Fb%3D1&mode=packet-up&sni=example.org&fp=chrome&pbk='+'A'*43+
+              '&sid=ab12&spx=%2Ftest&host=test.example&extra=%7B%22xPaddingBytes%22%3A%22100-500%22%7D')
+        stream=config(link)['outbounds'][0]['streamSettings']
+        self.assertEqual(stream['realitySettings']['shortId'],'ab12')
+        self.assertEqual(stream['realitySettings']['spiderX'],'/test')
+        self.assertEqual(stream['xhttpSettings'],dict(mode='packet-up',path='/a?b=1',host='test.example',extra={'xPaddingBytes':'100-500'}))
+        for bad in (link.replace('packet-up','wrong'),link.replace('ab12','bbb'),link+'&allowInsecure=1'):
+            with self.assertRaises(ValueError):
+                config(bad)
+        Path('tunnel.json').write_text('previous')
+        original=manage.settings()
+        with patch('getpass.getpass',return_value=link),patch('os.chown'),patch.object(manage,'xray_image',return_value='test'),patch.object(manage,'run'),patch('subprocess.run'),patch.object(manage,'check_proxy',side_effect=SystemExit('failed')):
+            with self.assertRaises(SystemExit):
+                manage.proxy()
+        self.assertEqual(manage.settings(),original)
+        self.assertEqual(Path('tunnel.json').read_text(),'previous')
+        self.assertFalse(Path('candidate.json').exists())
+
+    def test_proxy_precedes_token(self):
+        manage.set_env(SOCKS_HOST='tunnel')
+        with patch.object(manage,'compose',side_effect=subprocess.CalledProcessError(1,'probe')) as compose:
+            with self.assertRaises(SystemExit):
+                manage.telegram()
+            self.assertEqual(compose.call_count,1)
+            self.assertEqual(compose.call_args.args[0],'exec')
+
     def test_proxy(self):
         link='vless://00000000-0000-4000-8000-000000000000@example.test:443?security=tls&type=ws&path=%2Fa'
         self.assertEqual(config(link)['outbounds'][0]['transport']['path'],'/a')
