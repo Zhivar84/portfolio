@@ -142,11 +142,24 @@ def check_proxy(host=''):
     print('Telegram HTTPS OK via proxy.')
 
 
+def confirm(prompt):
+    while True:
+        answer=input(prompt+' [y/N] ').strip().lower()
+        if answer in ('y','yes'):
+            return True
+        if answer in ('','n','no'):
+            return False
+        print('Please enter y or n.')
+
+
 def proxy():
-    link=getpass.getpass('VLESS link (hidden, blank for direct Telegram): ').strip()
+    print('Paste your VLESS link in the next hidden field. Enter alone cancels.',flush=True)
+    link=getpass.getpass('VLESS link (or DIRECT to disable proxy): ').strip()
     if not link:
+        raise SystemExit('Proxy setup cancelled. Settings unchanged.')
+    if link=='DIRECT':
         if settings().get('SOCKS_HOST'):
-            if input('Disable proxy and connect directly? [y/N] ').lower()!='y':
+            if not confirm('Disable proxy and connect directly?'):
                 return
             compose('rm','-sf','tunnel')
         set_env(COMPOSE_PROFILES='',SOCKS_HOST='',TUNNEL_IMAGE='')
@@ -208,6 +221,9 @@ def proxy():
 def telegram():
     if settings().get('SOCKS_HOST'):
         check_proxy()
+    elif not confirm('No proxy active. Connect to Telegram DIRECTLY?'):
+        print('Telegram setup skipped. Run sudo zhivar proxy && sudo zhivar proxy-test && sudo zhivar telegram')
+        return
     compose('stop','storage')
     try:
         compose('run','--rm','--no-deps','storage','python','telegram_setup.py')
@@ -383,14 +399,14 @@ def main(action):
         if action=='install':
             configure()
             update(install=True)
-            if input('Configure a Telegram proxy now? [y/N] ').lower()=='y':
+            if confirm('Configure a Telegram proxy now?'):
                 try:
                     proxy()
                 except SystemExit as error:
                     print(error)
                     print('Retry with sudo zhivar proxy && sudo zhivar telegram')
                     return
-            if input('Link Telegram now? [y/N] ').lower()=='y':
+            if confirm('Link Telegram now?'):
                 try:
                     telegram()
                 except subprocess.CalledProcessError:

@@ -96,6 +96,17 @@ class Installer(unittest.TestCase):
         self.assertEqual(Path('tunnel.json').read_text(),'previous')
         self.assertFalse(Path('candidate.json').exists())
 
+    def test_install_proxy_input(self):
+        with patch('os.getuid',return_value=0),patch.object(manage,'update'),patch('builtins.input',side_effect=['unknown',' y ','yes']),patch('getpass.getpass',return_value='') as secret,patch.object(manage,'telegram') as login:
+            manage.main('install')
+            secret.assert_called_once()
+            login.assert_not_called()
+
+    def test_no_silent_direct_login(self):
+        with patch('builtins.input',return_value=''),patch.object(manage,'compose') as compose:
+            manage.telegram()
+            compose.assert_not_called()
+
     def test_proxy_precedes_token(self):
         manage.set_env(SOCKS_HOST='tunnel')
         with patch.object(manage,'compose',side_effect=subprocess.CalledProcessError(1,'probe')) as compose:
