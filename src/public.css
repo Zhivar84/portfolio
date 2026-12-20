@@ -216,3 +216,8 @@ h1{display:flex;align-items:center;flex-direction:column;gap:clamp(18px,3.3vw,32
 #listening small{font-size:12px;opacity:.76}
 #listening .source{color:inherit}
 @media(max-width:400px){.z-music{width:34px;margin-right:34px}}
+#listening .row button[data-song]{display:flex;flex:1;align-items:center;gap:14px;min-height:44px;margin:0;border:0;border-radius:0;font:500 15px Manrope,sans-serif}
+#listening [data-song] span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--edge)}
+#listening [aria-pressed=true] span{background:var(--ink);color:var(--paper)}
+#listening .row a{min-width:36px;text-align:center;padding:9px 0}
+#listening output{display:block;font-size:13px;margin:8px 0}

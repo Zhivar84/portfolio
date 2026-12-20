@@ -486,13 +486,26 @@ import {soundtrack,scheduledPlayer} from '/sound.js';
 const credits=model.credits||[];
 const manual=credits.length>0&&model.library.length===credits.length;
 const updatePlayer=!preview&&model.music==='schedule'&&model.volume>0?scheduledPlayer(model,manual?syncMusic:null):null;
-let nowPlaying='';
-function syncMusic(key){
+let nowPlaying='',musicState='paused';
+function syncMusic(key,status=musicState){
+  musicState=status;
+  const output=$('#listening output');
+  if(output){
+    const name=credits.find(song=>song.key===key)?.name||'';
+    output.textContent=({
+      loading:tr('در حال بارگذاری…','Loading…'),
+      playing:tr('در حال پخش · ','Playing · ')+name,
+      paused:tr('پخش متوقف است','Paused'),
+      blocked:tr('برای شروع، روی نام آهنگ بزن','Tap a track to play'),
+      error:tr('آهنگ بارگذاری نشد. برای تلاش دوباره روی نام آن بزن.','Could not load music. Tap a track to retry.')
+    })[status];
+  }
   nowPlaying=key;
   $('.z-music').classList.toggle('playing',!!key);
   for(const button of root.querySelectorAll('#listening [data-song]')){
     const active=key===button.dataset.song;
-    button.innerHTML=active
+    button.setAttribute('aria-pressed',String(active));
+    button.querySelector('span').innerHTML=active
       ?'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg>'
       :'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 1.5 15 8 4 14.5z"/></svg>';
     button.setAttribute('aria-label',(active?tr('مکث','Pause'):tr('پخش','Play'))+' '+button.dataset.name);
@@ -506,18 +519,21 @@ function musicPanel(){
   for(const song of songs){
     const row=element('div','','row');
     row.dir='ltr';
-    const link=element('a',song.name);
+    const link=element('a',manual?'↗':song.name);
     link.href='https://www.scottbuckley.com.au/library/'+song.slug+'/';
+    link.setAttribute('aria-label',tr('منبع آهنگ ','Track source ')+song.name);
     link.target='_blank';link.rel='noopener';
-    row.append(link);
     if(manual){
       const button=element('button');
       button.dataset.song=song.key;button.dataset.name=song.name;
+      button.append(element('span'),element('bdi',song.name));
       button.onclick=()=>updatePlayer.toggle(song.key);
       row.append(button);
     }
+    row.append(link);
     panel.append(row);
   }
+  if(manual&&songs.length)panel.append(element('output'));
   if(manual&&!songs.length)panel.append(element('p',tr('در این ساعت قطعه‌ای تنظیم نشده است.','No track scheduled now.')));
   const credit=element('a','Scott Buckley · CC BY 4.0','source');
   credit.href='https://creativecommons.org/licenses/by/4.0/';credit.target='_blank';credit.rel='noopener';credit.dir='ltr';
@@ -880,7 +896,7 @@ for(const button of root.querySelectorAll('[aria-controls]')){
   const panel=document.getElementById(button.getAttribute('aria-controls'));
   button.onclick=()=>{
     const same=opened?.button===button;closePop();if(same)return;
-    if(panel.id==='contact')contactPanel();else if(panel.id==='listening')musicPanel();else forecastPanel();
+    if(panel.id==='contact')contactPanel();else if(panel.id==='listening'){musicPanel();if(manual)updatePlayer.open();}else forecastPanel();
     panel.hidden=false;panel.scrollTop=0;button.setAttribute('aria-expanded','true');
     opened={panel,button};
     panel.querySelector('button').focus({preventScroll:true});

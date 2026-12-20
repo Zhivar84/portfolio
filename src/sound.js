@@ -87,13 +87,16 @@ export function scheduledPlayer(model,onChange=null){
     for(const type of gestures)window[value?'addEventListener':'removeEventListener'](type,retry);
   }
   function start(t){
+    onChange?.(t.key,'loading');
     t.audio.play().then(()=>{
-      if(t!==current)return;
-      onChange?.(t.key);
+      if(t!==current||!enabled)return;
+      onChange?.(t.key,'playing');
       t.started=true;stamp=performance.now();listen(false);failed.clear();
     }).catch(e=>{
       if(t!==current||e.name==='AbortError')return;
-      if(e.name==='NotAllowedError')listen(true);else skip(t);
+      if(e.name==='NotAllowedError'&&onChange){
+        enabled=false;onChange(null,'blocked');
+      }else if(e.name==='NotAllowedError')listen(true);else skip(t);
     });
   }
   function skip(t){
@@ -101,7 +104,7 @@ export function scheduledPlayer(model,onChange=null){
     failed.add(t.key);switchTo(next());
   }
   function switchTo(key){
-    if(!key)onChange?.(null);
+    if(!key)onChange?.(null,failed.size?'error':'paused');
     listen(false);
     release(previous);previous=current;current=null;
     if(previous){
@@ -111,8 +114,8 @@ export function scheduledPlayer(model,onChange=null){
     stamp=performance.now();
     if(key){
       const audio=new Audio('/media/'+key);
-      const t=current={audio,key,started:false};
-      audio.volume=0;
+      const t=current={audio,key,started:false,fade:!!previous&&!previous.audio.paused};
+      audio.volume=t.fade?0:volumes.get(key);
       audio.onerror=()=>skip(t);
       audio.onended=()=>{if(t===current)switchTo(next())};
       start(t);
@@ -127,7 +130,7 @@ export function scheduledPlayer(model,onChange=null){
     }
     if(current?.started){
       const {audio,key}=current;
-      audio.volume=volumes.get(key)*progress;
+      audio.volume=volumes.get(key)*(current.fade?progress:1);
       if(progress===1&&audio.duration>6.5&&audio.duration-audio.currentTime<3.2&&!audio.paused)switchTo(next());
     }
     if(!previous&&!current){clearInterval(timer);timer=null}
@@ -139,14 +142,17 @@ export function scheduledPlayer(model,onChange=null){
     if(enabled)switchTo(next());
   };
   update.choices=()=>rule?.tracks||[];
+  update.open=()=>{
+    if(!enabled&&rule)update.toggle(current&&rule.tracks.includes(current.key)?current.key:rule.tracks[0]);
+  };
   update.toggle=key=>{
     if(!update.choices().includes(key))return;
     if(current?.key===key&&enabled){
       enabled=false;listen(false);release(previous);previous=null;
-      current.audio.pause();onChange?.(null);return;
+      current.audio.pause();onChange?.(null,'paused');return;
     }
     enabled=true;failed.clear();
-    if(current?.key===key)start(current);else switchTo(key);
+    if(current?.key===key){current.fade=false;current.audio.volume=volumes.get(key);start(current)}else switchTo(key);
   };
   return update;
 }
