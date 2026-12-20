@@ -63,7 +63,8 @@ export function matchRule(rules,times,sky){
   return rules.find(r=>r.weather===sky&&fits(r))||rules.find(r=>r.weather==='any'&&fits(r));
 }
 
-export function scheduledPlayer(model){
+export function scheduledPlayer(model,onChange=null){
+  let enabled=!onChange;
   const volumes=new Map(model.library.map(t=>[t.key,t.volume/100*model.volume/100]));
   let rule=null,current=null,previous=null,timer=null,stamp=0,failed=new Set();
   const gestures=['pointerdown','keydown','touchend','click'];
@@ -88,6 +89,7 @@ export function scheduledPlayer(model){
   function start(t){
     t.audio.play().then(()=>{
       if(t!==current)return;
+      onChange?.(t.key);
       t.started=true;stamp=performance.now();listen(false);failed.clear();
     }).catch(e=>{
       if(t!==current||e.name==='AbortError')return;
@@ -99,6 +101,7 @@ export function scheduledPlayer(model){
     failed.add(t.key);switchTo(next());
   }
   function switchTo(key){
+    if(!key)onChange?.(null);
     listen(false);
     release(previous);previous=current;current=null;
     if(previous){
@@ -129,9 +132,21 @@ export function scheduledPlayer(model){
     }
     if(!previous&&!current){clearInterval(timer);timer=null}
   }
-  return (times,sky)=>{
+  const update=(times,sky)=>{
     const found=matchRule(model.rules,times,sky)||null;
     if(found===rule)return;
-    rule=found;failed.clear();switchTo(next());
+    rule=found;failed.clear();
+    if(enabled)switchTo(next());
   };
+  update.choices=()=>rule?.tracks||[];
+  update.toggle=key=>{
+    if(!update.choices().includes(key))return;
+    if(current?.key===key&&enabled){
+      enabled=false;listen(false);release(previous);previous=null;
+      current.audio.pause();onChange?.(null);return;
+    }
+    enabled=true;failed.clear();
+    if(current?.key===key)start(current);else switchTo(key);
+  };
+  return update;
 }

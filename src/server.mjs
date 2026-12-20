@@ -186,7 +186,7 @@ function validate(input){
   if(date&&(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))problem('تاریخ میلادی معتبر نیست.');
   const b=input.bio||{};
   const bio={nameFa:optional(b.nameFa,100),nameEn:optional(b.nameEn,100),roleFa:optional(b.roleFa,250),roleEn:optional(b.roleEn,250),cv:media(b.cv,'pdf'),fa:optional(b.fa,1500),en:optional(b.en,1500),nowFa:optional(b.nowFa,500),nowEn:optional(b.nowEn,500),skillsFa:optional(b.skillsFa,400),skillsEn:optional(b.skillsEn,400),photo:media(b.photo,'image')};
-  const data={date,fa:text(input.fa,28),en:text(input.en,35),language:input.language==='en'?'en':'fa',city,bio,contact:contacts(input.contact||{}),
+  const data={musicCollection:1,date,fa:text(input.fa,28),en:text(input.en,35),language:input.language==='en'?'en':'fa',city,bio,contact:contacts(input.contact||{}),
     music:input.music,volume:num(input.volume,0,100),track,trackName:optional(input.trackName,190),...musicSettings(input),
     edition:5,interests:list(input.interests,30).map(interest),works:worksFor(input.works)};
   if(JSON.stringify(data).length>180000)problem('حجم متن‌ها خیلی زیاد است.');
@@ -199,6 +199,19 @@ async function readData(env){
   delete data.samples;
   if(!saved.library&&saved.track)data.library=[{key:saved.track,name:saved.trackName||'آهنگ من',volume:100}];
 
+  if(env.catalog&&!saved.musicCollection){
+    const fresh=data.music==='piano'&&!data.library.length&&!data.rules.length;
+    const available=env.catalog.filter(t=>!data.library.some(existing=>existing.key===t.key));
+    data.library=[...data.library,...available.map(t=>({key:t.key,name:t.name+' · Scott Buckley',volume:85}))].slice(0,80);
+    data.musicCollection=1;
+    if(fresh){
+      data.music='schedule';
+      const keys=data.library.map(t=>t.key);
+      data.rules=[['صبح','06:00','12:00'],['بعدازظهر','12:00','19:00'],['شب','19:00','06:00']].map(([name,from,to],i)=>({
+        name,from,to,weather:'any',shuffle:false,tracks:[...keys.slice(i),...keys.slice(0,i)]
+      }));
+    }
+  }
   data.works=saved.works.map((w,i)=>({id:'project-'+(i+1),files:[],...w}));
   // Merge once for older records. A subsequent save preserves edits and removals.
   if(!saved.edition){
@@ -342,6 +355,7 @@ async function route(req,env){
       const cache=await env.DB.prepare('SELECT weather FROM climate WHERE id=1 AND place=? AND refreshed>?').bind(lat+','+lon,Date.now()-900000).first();
       if(cache)settings.weather=JSON.parse(cache.weather);
       settings.data=forVisitors(settings.data);
+      settings.data.credits=(env.catalog||[]).filter(t=>t.key===settings.data.track||settings.data.library.some(item=>item.key===t.key));
       if(project&&!settings.data.works.some(w=>w.id===project[1]))return Response.redirect(new URL('/work',url).toString(),302);
     }
     if(env.HUB_MODE&&path==='/admin')settings.hub=true;

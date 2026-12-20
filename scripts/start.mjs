@@ -39,6 +39,7 @@ function mediaPath(key){
   if(!/^(pdf|zip|image|music)-[a-f0-9-]{36}$/.test(key))throw Error('Invalid media path');
   return join(data,'media',key);
 }
+const catalog=JSON.parse(readFileSync('src/music/catalog.json','utf8'));
 const BUCKET={
   async put(key,stream,opt){
     const file=mediaPath(key);
@@ -46,10 +47,11 @@ const BUCKET={
     await writeFile(file+'.mime',opt.httpMetadata.contentType);
   },
   async get(key,{range:headers}){
-    const file=mediaPath(key);
+    const bundled=catalog.find(t=>t.key===key);
+    const file=bundled?join('src/music',bundled.slug+'.mp3'):mediaPath(key);
     try{
       const {size}=await stat(file);
-      const mime=readFileSync(file+'.mime','utf8');
+      const mime=bundled?'audio/mpeg':readFileSync(file+'.mime','utf8');
       const match=headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
       let range,options;
       if(match){
@@ -60,7 +62,7 @@ const BUCKET={
     }catch(e){if(e.code==='ENOENT')return null;throw e}
   }
 };
-const env={DB,BUCKET,PORTFOLIO_OWNER:'owner@localhost'};
+const env={DB,BUCKET,catalog,PORTFOLIO_OWNER:'owner@localhost'};
 const hub=suite?createHub(sqlite,origin,worker,env):null;
 env.HUB_MODE=suite;
 env.RELEASE=process.env.HUB_RELEASE||'local';

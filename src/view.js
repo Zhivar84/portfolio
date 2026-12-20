@@ -483,7 +483,47 @@ const weather=()=>tr(['صاف','ابری','بارانی','برفی','مه‌آل
 import {solarTimes,skyName} from '/weather.js';
 import {channels,destination} from '/contacts.js';
 import {soundtrack,scheduledPlayer} from '/sound.js';
-const updatePlayer=!preview&&model.music==='schedule'&&model.volume>0?scheduledPlayer(model):null;
+const credits=model.credits||[];
+const manual=credits.length>0&&model.library.length===credits.length;
+const updatePlayer=!preview&&model.music==='schedule'&&model.volume>0?scheduledPlayer(model,manual?syncMusic:null):null;
+let nowPlaying='';
+function syncMusic(key){
+  nowPlaying=key;
+  $('.z-music').classList.toggle('playing',!!key);
+  for(const button of root.querySelectorAll('#listening [data-song]')){
+    const active=key===button.dataset.song;
+    button.innerHTML=active
+      ?'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg>'
+      :'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 1.5 15 8 4 14.5z"/></svg>';
+    button.setAttribute('aria-label',(active?tr('مکث','Pause'):tr('پخش','Play'))+' '+button.dataset.name);
+  }
+}
+function musicPanel(){
+  const panel=$('#listening');
+  popHeading(panel,tr('موسیقی پس‌زمینه','Soundtrack'));
+  const keys=updatePlayer?.choices?.()||[];
+  const songs=manual?keys.map(key=>credits.find(t=>t.key===key)).filter(Boolean):credits;
+  for(const song of songs){
+    const row=element('div','','row');
+    row.dir='ltr';
+    const link=element('a',song.name);
+    link.href='https://www.scottbuckley.com.au/library/'+song.slug+'/';
+    link.target='_blank';link.rel='noopener';
+    row.append(link);
+    if(manual){
+      const button=element('button');
+      button.dataset.song=song.key;button.dataset.name=song.name;
+      button.onclick=()=>updatePlayer.toggle(song.key);
+      row.append(button);
+    }
+    panel.append(row);
+  }
+  if(manual&&!songs.length)panel.append(element('p',tr('در این ساعت قطعه‌ای تنظیم نشده است.','No track scheduled now.')));
+  const credit=element('a','Scott Buckley · CC BY 4.0','source');
+  credit.href='https://creativecommons.org/licenses/by/4.0/';credit.target='_blank';credit.rel='noopener';credit.dir='ltr';
+  panel.append(credit,element('small',tr('صدا هم‌سطح و برای وب فشرده شده است.','Volume normalized and encoded for web.')));
+  syncMusic(nowPlaying);
+}
 const time=$('time'),dateLabel=$('.z-calendar span');
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
 let localClock,localDate,cityDate;
@@ -840,7 +880,7 @@ for(const button of root.querySelectorAll('[aria-controls]')){
   const panel=document.getElementById(button.getAttribute('aria-controls'));
   button.onclick=()=>{
     const same=opened?.button===button;closePop();if(same)return;
-    if(panel.id==='contact')contactPanel();else forecastPanel();
+    if(panel.id==='contact')contactPanel();else if(panel.id==='listening')musicPanel();else forecastPanel();
     panel.hidden=false;panel.scrollTop=0;button.setAttribute('aria-expanded','true');
     opened={panel,button};
     panel.querySelector('button').focus({preventScroll:true});
@@ -860,6 +900,8 @@ function controls(){
     $('.z-dot').hidden=preview;
     $('.z-dot').setAttribute('aria-label',tr('ورود به مدیریت','Admin sign-in'));
   }
+  $('.z-music').hidden=preview||!credits.length||!model.volume;
+  $('.z-music').setAttribute('aria-label',tr('موسیقی','Music'));
   $('.z-lang').lang=tr('en','fa');
   $('.z-lang').textContent=tr('EN','فا');
   $('.z-lang').setAttribute('aria-label',tr('English','فارسی'));
