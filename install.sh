@@ -18,7 +18,7 @@ trap 'rm -rf -- "$work"' EXIT
 git clone -q --depth=1 --branch main https://github.com/Zhivar84/portfolio.git "$work/portfolio"
 home=/opt/zhivar
 install -d -m 700 "$home"
-for file in manage.py proxy.py compose.yml Caddyfile Portfolio.Dockerfile Python.Dockerfile; do
+for file in manage.py proxy.py ports.py compose.yml Caddyfile Portfolio.Dockerfile Python.Dockerfile; do
   install -m 600 "$work/portfolio/deploy/$file" "$home/$file"
 done
 printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 /opt/zhivar/manage.py "$@"' > /usr/local/bin/zhivar
@@ -31,9 +31,9 @@ cat >/etc/systemd/system/zhivar-update.timer <<'UNIT'
 [Unit]
 Description=Check the four main branches
 [Timer]
-OnBootSec=5min
-OnUnitInactiveSec=5min
-AccuracySec=15s
+OnCalendar=*-*-* 00:45:00 UTC
+Persistent=true
+AccuracySec=1min
 [Install]
 WantedBy=timers.target
 UNIT
@@ -49,9 +49,15 @@ UNIT
 chmod 644 /etc/systemd/system/zhivar-{backup,update}.{timer,service}
 systemctl daemon-reload
 systemctl enable --now zhivar-backup.timer
-if read -r -p 'Automatic updates every five minutes? [Y/n] ' answer </dev/tty && [[ "$answer" == [nN]* ]]; then
+if read -r -p 'Automatic updates once every 24 hours? [Y/n] ' answer </dev/tty && [[ "$answer" == [nN]* ]]; then
   systemctl disable --now zhivar-update.timer
 else
-  systemctl enable --now zhivar-update.timer
+  systemctl enable zhivar-update.timer
+  systemctl restart zhivar-update.timer
 fi
-echo 'Installed. Sign in at /login. Run sudo zhivar status to check services.'
+if [[ -f "$home/upstream.txt" ]]; then
+  echo "Local service ready. Route your existing HTTPS proxy to $(cat "$home/upstream.txt")."
+  echo "See $home/existing-proxy.nginx or $home/existing-proxy.caddy"
+else
+  echo 'Installed. Sign in at /login. Run sudo zhivar status to check services.'
+fi

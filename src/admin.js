@@ -24,12 +24,13 @@ $('#entry').onsubmit=async e=>{
     initialize(cfg,grant);
   }catch(err){message.textContent=err.message;message.hidden=false;button.disabled=false}
 };
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+window.addEventListener('pageshow',e=>{if(!hub&&e.persisted)location.reload()});
 function initialize(cfg,grant){
   $('.brand strong').textContent=cfg.data.fa;
 const adminFetch=(url,options={})=>fetch(url,{...options,headers:{...options.headers,'X-Panel':grant}});
 const draft=cfg.data;
 let pending=0, dirty=false, saving=false, timer, manual=false;
+if(hub)window.hubBusy=()=>dirty||saving||pending>0;
 function changed(){dirty=true;$('#save').textContent='ذخیرهٔ تغییرات •'}
 function warn(message,error=false){
   const s=$('#status');s.textContent=message;s.hidden=false;s.className=error?'error':'';

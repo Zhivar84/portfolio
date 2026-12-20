@@ -63,6 +63,8 @@ const BUCKET={
 const env={DB,BUCKET,PORTFOLIO_OWNER:'owner@localhost'};
 const hub=suite?createHub(sqlite,origin,worker,env):null;
 env.HUB_MODE=suite;
+env.RELEASE=process.env.HUB_RELEASE||'local';
+if(!/^[a-zA-Z0-9._-]+$/.test(env.RELEASE))throw Error('Invalid release');
 createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,origin);

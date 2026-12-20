@@ -1,5 +1,7 @@
 name: zhivar
 x-service: &base
+  environment: &revision
+    HUB_RELEASE: ${RELEASE}
   restart: unless-stopped
   read_only: true
   tmpfs: [/tmp]
@@ -21,6 +23,7 @@ services:
     image: zhivar-portfolio:${RELEASE}
     env_file: [./portfolio.env]
     environment:
+      <<: *revision
       PLANNER_URL: http://planner:8000
       MONEY_URL: http://money:8000
       STORAGE_URL: http://storage:8000
@@ -46,6 +49,7 @@ services:
     image: zhivar-storage:${RELEASE}
     env_file: [./storage.env]
     environment:
+      <<: *revision
       TELEGRAM_ENV: /data/telegram.env
       TELEGRAM_SOCKS_HOST: ${SOCKS_HOST:-}
     volumes: ["./data/storage:/data"]
@@ -63,7 +67,6 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
-    ports: ["80:80","443:443","443:443/udp"]
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","./certificates:/data","./caddy-config:/config"]
 networks:
   tunnel: {}

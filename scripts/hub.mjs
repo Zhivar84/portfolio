@@ -38,6 +38,10 @@ export function createHub(sqlite, origin, worker, env){
     };
     const redirect=location=>{res.setHeader('Location',location);return send(303)};
     const post=req.method==='POST'&&req.headers.origin===origin.origin&&req.headers['x-zhivar']==='edit';
+    if(path==='/hub-version'&&req.method==='GET'){
+      const revision=sqlite.prepare('SELECT revision FROM portfolio WHERE id=1').get()?.revision||0;
+      return send(200,JSON.stringify({release:env.RELEASE,owner:Boolean(token),revision}),'application/json');
+    }
     if(assets.has(path))return send(200,readFileSync('hub'+path),assets.get(path));
     if(path==='/login'){
       if(token)return redirect('/');

@@ -347,7 +347,7 @@ async function route(req,env){
     if(env.HUB_MODE&&path==='/admin')settings.hub=true;
     const dot=env.HUB_MODE?(url.searchParams.has('preview')?'':owner?assets['/hub.html']:'<a href="/login" class="z-dot" aria-label="ورود به مدیریت"></a>'):owner&&!url.searchParams.has('preview')?'<a href="/admin" class="z-dot" aria-label="ورود به مدیریت"></a>':'';
     let body=assets[path==='/admin'?'/admin.html':'/index.html'].replace('<!--OWNER_ENTRY-->',dot).replace('@@STATE@@',()=>JSON.stringify(settings).replaceAll('<','\\u003c'));
-    if(env.HUB_MODE)body=body.replace('</head>','<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script defer src="/install.js"></script></head>');
+    if(env.HUB_MODE)body=body.replace('</head>','<meta name="hub-release" content="'+env.RELEASE+'" data-owner="'+owner+'" data-revision="'+(settings.revision??'')+'"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script defer src="/install.js"></script></head>');
     return new Response(body,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff'}});
   }
   return asset(path);

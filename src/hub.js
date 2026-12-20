@@ -15,6 +15,7 @@ async function devices(){
     target.append(p);
   }
 }
+el('personal').addEventListener('close',()=>el('finance').textContent='نمایش خالص ماه');
 el('account').onclick=async()=>{
   el('personal').showModal();
   el('finance').textContent='نمایش خالص ماه';

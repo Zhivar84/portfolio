@@ -16,6 +16,7 @@ import tempfile
 import time
 
 from proxy import config
+from ports import configure_ports
 
 ROOT = Path(__file__).resolve().parent
 REPOS = {'portfolio':'portfolio','planner':'Planner','money':'money','storage':'storage-'}
@@ -46,7 +47,8 @@ def compose(*args, tag=None, **kw):
     env=os.environ.copy()
     if tag:
         env['RELEASE']=tag
-    return run('docker','compose','-f','compose.yml',*args,env=env,**kw)
+    override=['-f','compose.override.yml'] if Path('compose.override.yml').exists() else []
+    return run('docker','compose','-f','compose.yml',*override,*args,env=env,**kw)
 
 
 def configure():
@@ -132,6 +134,7 @@ def backup():
 
 
 def verify(tag):
+    configure_ports(ROOT,settings()['DOMAIN'],write)
     compose('up','-d','--wait','--wait-timeout','125',tag=tag)
     # Check HTTP roots and dependency connectivity without sending any user data.
     test="""const base='http://127.0.0.1:3824';
@@ -146,7 +149,7 @@ def verify(tag):
     compose('exec','-T','portfolio','node','--input-type=module','-e',test,tag=tag)
 
 
-def update():
+def update(install=False):
     old=settings()['RELEASE']
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
         commits={}
@@ -156,6 +159,8 @@ def update():
         manifest=json.dumps(commits,sort_keys=True)
         tag=hashlib.sha256(manifest.encode()).hexdigest()[:20]
         if old==tag:
+            if install:
+                verify(tag)
             print('Already current:',tag)
             return
         if tag==settings().get('REJECTED'):
@@ -215,7 +220,7 @@ def main(action):
             configure()
             if settings()['RELEASE']=='initial' and input('Configure a Telegram proxy now? [y/N] ').lower()=='y':
                 proxy()
-            update()
+            update(install=True)
             if input('Link Telegram now? [y/N] ').lower()=='y':
                 try:
                     telegram()
@@ -238,6 +243,8 @@ def main(action):
             compose('restart')
         elif action=='status':
             compose('ps')
+            if Path('upstream.txt').exists():
+                print('HTTPS proxy upstream:',Path('upstream.txt').read_text().strip())
         elif action in ('pause','resume'):
             run('systemctl','disable' if action=='pause' else 'enable','--now','zhivar-update.timer')
         else:
