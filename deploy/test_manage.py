@@ -1,4 +1,6 @@
 import os
+import io
+import hashlib
 from pathlib import Path
 from unittest.mock import patch
 import tempfile
@@ -37,7 +39,18 @@ class Installer(unittest.TestCase):
         self.assertIsNone(manage.run("echo","quiet",stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
         self.assertEqual(manage.run("echo","ok",capture=True),"ok\n")
 
-    def test_registry_fallback(self):
+    def test_github_integrity(self):
+        image = 'node:24-bookworm-slim'
+        with patch.object(manage.os,'uname') as uname, patch.object(manage,'urlopen') as fetch, patch.object(manage,'run') as command, patch.dict(manage.ARCHIVES,{image:(2,hashlib.sha256(b'ab').hexdigest())}):
+            uname.return_value.machine='x86_64'
+            fetch.side_effect=[io.BytesIO(x) for x in (b'a',b'c',b'a',b'b')]
+            self.assertFalse(manage.github_image(image))
+            command.assert_not_called()
+            self.assertTrue(manage.github_image(image))
+            self.assertEqual(command.call_args_list[0].args[:2],('docker','load'))
+
+    @patch.object(manage,'github_image',return_value=False)
+    def test_registry_fallback(self,github):
         failed=subprocess.CalledProcessError(1,'docker')
         with patch.object(manage,'run',side_effect=[failed]*4+[None]) as run:
             self.assertEqual(manage.resolve_image('node:24-bookworm-slim'),

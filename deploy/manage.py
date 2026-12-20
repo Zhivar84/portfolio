@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 import datetime
+from urllib.request import urlopen
+from http.client import HTTPException
 import fcntl
 import getpass
 import hashlib
@@ -151,6 +153,40 @@ def verify(tag):
     compose('exec','-T','portfolio','node','--input-type=module','-e',test,tag=tag)
 
 
+ARCHIVES = {
+    'node:24-bookworm-slim': (4, '3648e2df08040ebf8fbcd279c15b3381ca03d19dc103b65bfbb8e563f402869d'),
+    'python:3.12-slim': (2, 'bbe9d542327ac1e12dc03ffc3971dc964e11c62524caa16beafa3e9019414ddf'),
+    'caddy:2-alpine': (2, '2fd14942c1601bb43703b80f9b347ecaa6b1ae9824b5d938d3a0ec92287d9758'),
+}
+BASE_URL = 'https://raw.githubusercontent.com/Zhivar84/portfolio/6a58db710d8b750831f11d9dc316dc6d1db5099e'
+
+
+def github_image(image):
+    if image not in ARCHIVES or os.uname().machine != 'x86_64':
+        return False
+    parts, expected = ARCHIVES[image]
+    name = image.split(':')[0] + '-amd64.tar.gz'
+    print('Trying GitHub:', name, flush=True)
+    try:
+        with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+            archive = Path(folder)/name
+            digest = hashlib.sha256()
+            with archive.open('wb') as out:
+                for i in range(parts):
+                    with urlopen(f'{BASE_URL}/{name}.{i:02}',timeout=60) as response:
+                        while block := response.read(1024*1024):
+                            digest.update(block)
+                            out.write(block)
+            if digest.hexdigest() != expected:
+                raise ValueError('Archive checksum mismatch')
+            run('docker','load','-i',str(archive))
+            run('docker','image','inspect',image,stdout=subprocess.DEVNULL)
+            return True
+    except (OSError, HTTPException, ValueError, subprocess.CalledProcessError) as error:
+        print('GitHub image unavailable:',error)
+        return False
+
+
 def resolve_image(image):
     sources = [image, 'mirror.gcr.io/library/'+image, 'public.ecr.aws/docker/library/'+image]
     for source in sources:
@@ -159,6 +195,8 @@ def resolve_image(image):
             return source
         except subprocess.CalledProcessError:
             pass
+    if github_image(image):
+        return image
     for source in sources:
         print('Trying',source,flush=True)
         try:
