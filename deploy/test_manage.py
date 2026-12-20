@@ -33,6 +33,16 @@ class Installer(unittest.TestCase):
             manage.update()
             self.assertEqual(check.call_count,2)
 
+    def test_registry_fallback(self):
+        failed=subprocess.CalledProcessError(1,'docker')
+        with patch.object(manage,'run',side_effect=[failed]*4+[None]) as run:
+            self.assertEqual(manage.resolve_image('node:24-bookworm-slim'),
+                             'mirror.gcr.io/library/node:24-bookworm-slim')
+            self.assertEqual(run.call_args.args[:2],('docker','pull'))
+        with patch.object(manage,'run',side_effect=failed):
+            with self.assertRaises(SystemExit):
+                manage.resolve_image('python:3.12-slim')
+
     def test_snapshot(self):
         db=sqlite3.connect('data/money/Money.sqlite3')
         db.execute('create table amounts (n integer)')

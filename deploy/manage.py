@@ -149,6 +149,24 @@ def verify(tag):
     compose('exec','-T','portfolio','node','--input-type=module','-e',test,tag=tag)
 
 
+def resolve_image(image):
+    sources = [image, 'mirror.gcr.io/library/'+image, 'public.ecr.aws/docker/library/'+image]
+    for source in sources:
+        try:
+            run('docker','image','inspect',source,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            return source
+        except subprocess.CalledProcessError:
+            pass
+    for source in sources:
+        print('Trying',source,flush=True)
+        try:
+            run('docker','pull',source,timeout=600)
+            return source
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            continue
+    raise SystemExit(f'Cannot download {image}. Check registry access or docker load the official image and retry.')
+
+
 def update(install=False):
     old=settings()['RELEASE']
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
@@ -166,6 +184,9 @@ def update(install=False):
         if tag==settings().get('REJECTED'):
             print('Skipping failed or rolled-back release',tag)
             return
+        bases={'Portfolio':resolve_image('node:24-bookworm-slim'),
+               'Python':resolve_image('python:3.12-slim')}
+        caddy=resolve_image('caddy:2-alpine')
         for name,remote in REPOS.items():
             repo='https://github.com/Zhivar84/'+remote+'.git'
             dest=Path(temp)/name
@@ -174,9 +195,11 @@ def update(install=False):
                 raise SystemExit('Branch changed during build. Retry on next cycle.')
             recipe='Portfolio' if name=='portfolio' else 'Python'
             run('docker','build','--secret','id=trust,src=/etc/ssl/certs/ca-certificates.crt',
+                '--build-arg','BASE_IMAGE='+bases[recipe],
                 '-f',recipe+'.Dockerfile','-t','zhivar-'+name+':'+tag,str(dest))
     if old!='initial':
         backup()
+    set_env(CADDY_IMAGE=caddy)
     try:
         verify(tag)
     except (subprocess.CalledProcessError,KeyboardInterrupt):

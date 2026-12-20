@@ -1,4 +1,5 @@
-FROM python:3.12-slim
+ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
 WORKDIR /app
 COPY requirements.txt .
 RUN --mount=type=secret,id=trust,target=/etc/ssl/certs/ca-certificates.crt pip install --no-cache-dir -r requirements.txt

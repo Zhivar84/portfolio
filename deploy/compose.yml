@@ -63,7 +63,7 @@ services:
     networks: [tunnel]
     volumes: ["./tunnel.json:/etc/sing-box/config.json:ro"]
   web:
-    image: caddy:2-alpine
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
