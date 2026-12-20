@@ -33,6 +33,10 @@ class Installer(unittest.TestCase):
             manage.update()
             self.assertEqual(check.call_count,2)
 
+    def test_run_output(self):
+        self.assertIsNone(manage.run("echo","quiet",stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
+        self.assertEqual(manage.run("echo","ok",capture=True),"ok\n")
+
     def test_registry_fallback(self):
         failed=subprocess.CalledProcessError(1,'docker')
         with patch.object(manage,'run',side_effect=[failed]*4+[None]) as run:

@@ -25,7 +25,9 @@ os.umask(0o077)
 
 
 def run(*args, capture=False, **kwargs):
-    return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE if capture else None, **kwargs).stdout
+    if capture:
+        kwargs["stdout"] = subprocess.PIPE
+    return subprocess.run(args, check=True, text=True, **kwargs).stdout
 
 
 def write(path, value):
