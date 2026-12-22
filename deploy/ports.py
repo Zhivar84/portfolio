@@ -74,8 +74,8 @@ location / {{
 }
 ''')
         web={'ports':[addr+':80'],'volumes':['./internal.caddy:/etc/caddy/Caddyfile:ro']}
-        print('Existing ports left untouched. Route HTTPS through your current proxy to',addr)
+        print('        Existing ports left untouched. Route HTTPS through your current proxy to',addr)
     else:
         web={'ports':['80:80','443:443']+(['443:443/udp'] if udp else [])}
-        print('Caddy HTTPS enabled.' if udp else 'UDP 443 occupied. Using TCP HTTPS only.')
+        print('        Caddy HTTPS enabled.' if udp else '        UDP 443 occupied. Using TCP HTTPS only.')
     write('compose.override.yml',json.dumps({'services':{'web':web}})+'\n')

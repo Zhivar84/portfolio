@@ -24,6 +24,38 @@ class Installer(unittest.TestCase):
         with patch('builtins.input',return_value='example.test'),patch('getpass.getpass',return_value='test-only-password'),patch('os.chown'):
             manage.configure()
 
+    def test_menu_requires_confirmation(self):
+        for key in ('5','6'):
+            with patch('builtins.input',side_effect=[key,'','q']),patch.object(manage,'main') as action:
+                manage.menu()
+                action.assert_not_called()
+
+    def test_menu_actions_and_recovery(self):
+        with patch('builtins.input',side_effect=['1','','3','1','y','','0']),patch.object(manage,'main',side_effect=[SystemExit('unavailable'),None]) as action:
+            manage.menu()
+            self.assertEqual([call.args for call in action.call_args_list],[('summary',),('pause',)])
+
+    def test_terminal_width_and_plain_output(self):
+        for width in (38,80):
+            output=io.StringIO()
+            with patch('sys.stdout',output),patch('shutil.get_terminal_size',return_value=os.terminal_size((width,24))):
+                manage.menu_header('example.test')
+            self.assertNotIn('\x1b',output.getvalue())
+            self.assertIn('Link Telegram',output.getvalue())
+            self.assertTrue(all(len(line)<=width for line in output.getvalue().splitlines()))
+
+    def test_progress_output(self):
+        out,err=io.StringIO(),io.StringIO()
+        with patch('sys.stdout',out),patch('sys.stderr',err),patch.object(out,'isatty',return_value=True),patch.dict(os.environ,NO_COLOR='1',ZHIVAR_VERBOSE='0'):
+            manage.run('echo','noisy output',label='Test job')
+            with self.assertRaises(subprocess.CalledProcessError):
+                manage.run('sh','-c','echo "failure detail" >&2; exit 2',label='Failed job')
+        self.assertIn('✓  Test job',out.getvalue())
+        self.assertNotIn('noisy output',out.getvalue())
+        self.assertIn('failure detail',err.getvalue())
+        self.assertNotIn('✓  Failed job',out.getvalue())
+        self.assertNotIn('\x1b',out.getvalue())
+
     def test_bad_release(self):
         manage.set_env(RELEASE='stable')
         with patch.object(manage,'run',return_value='a'*40), patch.object(manage,'verify',side_effect=[subprocess.CalledProcessError(1,'verify'),None]) as check:

@@ -28,10 +28,62 @@ PROXY = 'ghcr.io/sagernet/sing-box:v1.12.22'
 os.umask(0o077)
 
 
-def run(*args, capture=False, **kwargs):
+def interactive():
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def styled():
+    return sys.stdout.isatty() and os.getenv('TERM','dumb')!='dumb' and not os.getenv('NO_COLOR')
+
+
+def color(code, text):
+    if not styled():
+        return text
+    return f'\033[{code}m{text}\033[0m'
+
+
+def accent(text):
+    return color('38;5;215',text)
+
+
+def step(number, title):
+    print(f"\n  {accent(f'{number:02} / 06')}   {color('1',title)}",flush=True)
+
+
+def prompt(label):
+    return f"     {accent('›')}  {label} "
+
+
+def done(label):
+    print(f"     {color('92','✓')}  {label}",flush=True)
+
+
+def warn(label):
+    print(f"     {color('93','!')}  {label}",flush=True)
+
+
+def run(*args, capture=False, label=None, **kwargs):
     if capture:
         kwargs["stdout"] = subprocess.PIPE
-    return subprocess.run(args, check=True, text=True, **kwargs).stdout
+    if not label or not sys.stdout.isatty() or os.getenv('ZHIVAR_VERBOSE')=='1':
+        return subprocess.run(args, check=True, text=True, **kwargs).stdout
+
+    # Only non-interactive Docker jobs use this path. Never capture setup input.
+    start=time.monotonic()
+    compact=shutil.get_terminal_size().columns>len(label)+14 and styled()
+    print(prompt(label)+'…',end='' if compact else '\n',flush=True)
+    with tempfile.TemporaryFile() as log:
+        try:
+            subprocess.run(args,check=True,stdout=log,stderr=subprocess.STDOUT,**kwargs)
+        except (subprocess.SubprocessError,OSError):
+            print()
+            log.seek(max(0,log.tell()-8192))
+            print('\n'.join(log.read().decode(errors='replace').splitlines()[-16:]),file=sys.stderr)
+            raise
+    if compact:
+        print('\r\033[K',end='')
+    duration=color('90',f'{time.monotonic()-start:.0f}s')
+    done(f'{label}  {duration}')
 
 
 def write(path, value):
@@ -59,12 +111,14 @@ def compose(*args, tag=None, **kw):
 
 def configure():
     if Path('.env').exists():
+        done('Keeping existing settings for '+settings()['DOMAIN'])
         return
-    domain=input('Root domain without https:// (DNS must point to this host): ').lower().strip().rstrip('.')
+    print('        Point DNS to this server first. Omit https://')
+    domain=input(prompt('Root domain:')).lower().strip().rstrip('.')
     if len(domain)>253 or not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',domain):
         raise SystemExit('Invalid domain')
-    password=getpass.getpass('Owner password (12–128 characters): ')
-    if not 12<=len(password.strip())<=128 or password!=getpass.getpass('Repeat password: '):
+    password=getpass.getpass(prompt('Owner password (12–128 characters):'))
+    if not 12<=len(password.strip())<=128 or password!=getpass.getpass(prompt('Repeat password:')):
         raise SystemExit('Passwords differ or length is invalid')
     salt=secrets.token_hex(20)
     digest=hashlib.pbkdf2_hmac('sha512',password.encode(),salt.encode(),100000,32).hex()
@@ -79,7 +133,10 @@ def configure():
             write(app+'.env',f'PUBLIC_ORIGIN=https://{domain}\nHUB_KEY={key}\n')
     write('portfolio.env',owner)
     write('.env',f'DOMAIN={domain}\nRELEASE=initial\n')
-    print('DNS records needed:',domain,*(name+'.'+domain for name in ('planner','money','storage')))
+    done('Owner settings saved')
+    print('        DNS records needed')
+    for name in ('','planner.','money.','storage.'):
+        print('        '+name+domain)
 
 
 XRAY_VERSION = 'v26.11.9'
@@ -100,7 +157,7 @@ def xray_image():
         raise SystemExit('XHTTP requires amd64 or arm64.')
     arch,digest=XRAY_BIN[os.uname().machine]
     url=f'https://github.com/XTLS/Xray-core/releases/download/{XRAY_VERSION}/Xray-linux-{arch}.zip'
-    print('Downloading Xray from GitHub…',flush=True)
+    print(prompt('Downloading Xray from GitHub…'),flush=True)
     with tempfile.TemporaryDirectory(dir=ROOT) as folder:
         root=Path(folder)
         with urlopen(url,timeout=90) as response:
@@ -111,7 +168,7 @@ def xray_image():
             package.extract('xray',root)
         (root/'xray').chmod(0o755)
         (root/'Dockerfile').write_text('FROM scratch\nCOPY xray /xray\nENTRYPOINT ["/xray"]\n')
-        run('docker','build','-t',image,folder)
+        run('docker','build','-t',image,folder,label='Build Xray')
     return image
 
 
@@ -134,27 +191,27 @@ sys.exit(1)
 
 
 def check_proxy(host=''):
-    print('Testing Telegram HTTPS from Storage via SOCKS…',flush=True)
+    print(prompt('Testing Telegram HTTPS from Storage via SOCKS…'),flush=True)
     try:
         compose('exec','-T','storage','python','-c',PROBE,host,timeout=65)
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
         raise SystemExit('Telegram unreachable through proxy. Check the link, server time and network. No token requested.') from None
-    print('Telegram HTTPS OK via proxy.')
+    done('Telegram HTTPS OK via proxy.')
 
 
-def confirm(prompt):
+def confirm(label):
     while True:
-        answer=input(prompt+' [y/N] ').strip().lower()
+        answer=input(prompt(label+' [y/N]')).strip().lower()
         if answer in ('y','yes'):
             return True
         if answer in ('','n','no'):
             return False
-        print('Please enter y or n.')
+        warn('Please enter y or n.')
 
 
 def proxy():
-    print('Paste your VLESS link in the next hidden field. Enter alone cancels.',flush=True)
-    link=getpass.getpass('VLESS link (or DIRECT to disable proxy): ').strip()
+    print('        Paste the link below. Input is hidden. Enter cancels.',flush=True)
+    link=getpass.getpass(prompt('VLESS link (or DIRECT to disable proxy):')).strip()
     if not link:
         raise SystemExit('Proxy setup cancelled. Settings unchanged.')
     if link=='DIRECT':
@@ -256,7 +313,7 @@ def backup():
 
 def verify(tag):
     configure_ports(ROOT,settings()['DOMAIN'],write)
-    compose('up','-d','--wait','--wait-timeout','125',tag=tag)
+    compose('up','-d','--wait','--wait-timeout','125',tag=tag,label='Start services and wait for health checks')
     # Check HTTP roots and dependency connectivity without sending any user data.
     test="""const base='http://127.0.0.1:3824';
     for (const p of ['/','/login','/manifest.webmanifest','/apps/planner/','/apps/money/','/apps/storage/']){
@@ -267,7 +324,7 @@ def verify(tag):
       const r=await fetch(process.env[n+'_URL']+'/',{headers:{'X-Hub-Key':process.env[n+'_KEY']}});
       if(!r.ok||!(await r.text()).includes('data-hub'))throw Error(n)
     }"""
-    compose('exec','-T','portfolio','node','--input-type=module','-e',test,tag=tag)
+    compose('exec','-T','portfolio','node','--input-type=module','-e',test,tag=tag,label='Check login, app routes and connections')
 
 
 ARCHIVES = {
@@ -283,7 +340,7 @@ def github_image(image):
         return False
     parts, expected = ARCHIVES[image]
     name = image.split(':')[0] + '-amd64.tar.gz'
-    print('Trying GitHub:', name, flush=True)
+    print(prompt('Checking GitHub for '+name),flush=True)
     try:
         with tempfile.TemporaryDirectory(dir=ROOT) as folder:
             archive = Path(folder)/name
@@ -296,11 +353,11 @@ def github_image(image):
                             out.write(block)
             if digest.hexdigest() != expected:
                 raise ValueError('Archive checksum mismatch')
-            run('docker','load','-i',str(archive))
+            run('docker','load','-i',str(archive),label='Load '+image)
             run('docker','image','inspect',image,stdout=subprocess.DEVNULL)
             return True
     except (OSError, HTTPException, ValueError, subprocess.CalledProcessError) as error:
-        print('GitHub image unavailable:',error)
+        warn(f'GitHub image unavailable: {error}')
         return False
 
 
@@ -315,9 +372,9 @@ def resolve_image(image):
     if github_image(image):
         return image
     for source in sources:
-        print('Trying',source,flush=True)
+        print(prompt('Trying '+source),flush=True)
         try:
-            run('docker','pull',source,timeout=600)
+            run('docker','pull',source,timeout=600,label='Download '+source)
             return source
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             continue
@@ -327,6 +384,7 @@ def resolve_image(image):
 def update(install=False):
     old=settings()['RELEASE']
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+        print(prompt('Checking four repositories…'),flush=True)
         commits={}
         for name,remote in REPOS.items():
             repo='https://github.com/Zhivar84/'+remote+'.git'
@@ -336,10 +394,10 @@ def update(install=False):
         if old==tag:
             if install:
                 verify(tag)
-            print('Already current:',tag)
+            done('Already current · '+tag)
             return
         if tag==settings().get('REJECTED'):
-            print('Skipping failed or rolled-back release',tag)
+            warn('Skipping failed or rolled-back release '+tag)
             return
         bases={'Portfolio':resolve_image('node:24-bookworm-slim'),
                'Python':resolve_image('python:3.12-slim')}
@@ -353,7 +411,7 @@ def update(install=False):
             recipe='Portfolio' if name=='portfolio' else 'Python'
             run('docker','build','--secret','id=trust,src=/etc/ssl/certs/ca-certificates.crt',
                 '--build-arg','BASE_IMAGE='+bases[recipe],
-                '-f',recipe+'.Dockerfile','-t','zhivar-'+name+':'+tag,str(dest))
+                '-f',recipe+'.Dockerfile','-t','zhivar-'+name+':'+tag,str(dest),label='Build '+name.title())
     if old!='initial':
         backup()
     set_env(CADDY_IMAGE=caddy)
@@ -367,12 +425,12 @@ def update(install=False):
         raise
     write('release-'+tag+'.json',manifest)
     set_env(PREVIOUS=old,RELEASE=tag,REJECTED='')
-    print('Healthy release:',tag)
+    done('Healthy release · '+tag)
     for file in ROOT.glob('release-*.json'):
         obsolete=file.stem[8:]
         if obsolete not in (old,tag) and re.fullmatch('[a-f0-9]{20}',obsolete):
             for name in REPOS:
-                subprocess.run(['docker','image','rm','zhivar-'+name+':'+obsolete],check=False)
+                subprocess.run(['docker','image','rm','zhivar-'+name+':'+obsolete],check=False,stdout=subprocess.DEVNULL)
             file.unlink()
 
 
@@ -390,27 +448,124 @@ def rollback():
     set_env(PREVIOUS=current,RELEASE=old,REJECTED=current)
 
 
+# Keep the menu outside operation.lock while the operator is deciding.
+MENU = [
+    ('status', 'Service status', 'Containers and HTTPS'),
+    ('update', 'Update now', 'Check all four apps'),
+    ('schedule', 'Auto updates', 'Pause or resume daily checks'),
+    ('backup', 'Create backup', 'Save a local snapshot'),
+    ('restart', 'Restart services', 'Briefly interrupt all apps'),
+    ('rollback', 'Roll back', 'Return to the previous release'),
+    ('proxy', 'Telegram proxy', 'Configure or disable the proxy'),
+    ('proxy-test', 'Test connection', 'Check Telegram through the proxy'),
+    ('telegram', 'Link Telegram', 'Connect a bot or personal account'),
+]
+
+
+def menu_header(domain):
+    width=min(62,shutil.get_terminal_size().columns-4)
+    if styled():
+        print('\033[2J\033[H',end='')
+    if width>=36 and shutil.get_terminal_size().lines>=24:
+        logo=[
+            '█████ █   █ ███ █   █  ███  ████ ',
+            '   █  █   █  █  █   █ █   █ █   █',
+            '  █   █████  █  █   █ █████ ████ ',
+            ' █    █   █  █   █ █  █   █ █  █ ',
+            '█████ █   █ ███   █   █   █ █   █',
+        ]
+        sky=['         ╲  │  ╱', '           ▄▄▄', '       ─  █████  ─',
+             '     ▄█▄ ▀▀▀▀▀▀▀ ▄█▄', '  ▄▄█████▄▄ ▄▄▄██████▄']
+        for i,row in enumerate(logo):
+            art=row+('    '+sky[i] if width>=60 else '')
+            print('  '+color('38;5;'+str((223,215,209,204,168)[i]),art))
+    else:
+        print('  '+accent('Z H I V A R'))
+    print('  '+color('90','Server manager  /  ')+color('1',domain))
+    for n,(_,title,hint) in enumerate(MENU,1):
+        if n in (1,4,7):
+            group={1:'SYSTEM',4:'MAINTENANCE',7:'STORAGE'}[n]
+            print('  '+color('90',group+' '+'─'*(width-len(group)-1)))
+        detail=color('90',hint) if width>=58 else ''
+        print(f"   {accent(str(n))}   {color('1',title.ljust(20))}{detail}")
+    print('  '+color('90','─'*width))
+    print('   '+accent('0')+'   Exit')
+
+
+def menu():
+    while True:
+        menu_header(settings()['DOMAIN'])
+        choice=input(prompt('Choose [0-9]:')).strip().lower()
+        if choice in ('0','q','exit'):
+            return
+        if len(choice)!=1 or choice not in '123456789':
+            warn('Enter a number from 0 to 9.')
+        else:
+            action,title,_=MENU[int(choice)-1]
+            print('\n  '+accent(title))
+            if action=='schedule':
+                selection=input(prompt('1 Pause   2 Resume   0 Back:')).strip()
+                action={'1':'pause','2':'resume'}.get(selection)
+                if not action:
+                    continue
+            if action in ('restart','rollback','pause','resume'):
+                question={'restart':'Restart all services?', 'rollback':'Back up and switch to the previous release?',
+                          'pause':'Pause daily updates?', 'resume':'Resume daily updates?'}
+                if not confirm(question[action]):
+                    continue
+            try:
+                main('summary' if action=='status' else action)
+                if action in ('pause','resume','restart','rollback'):
+                    done({'pause':'Updates paused','resume':'Updates resumed',
+                          'restart':'Services restarted','rollback':'Previous release activated'}[action])
+            except SystemExit as error:
+                warn(str(error))
+            except (subprocess.SubprocessError,OSError) as error:
+                report_error(error)
+        input(prompt('Press Enter to return'))
+
+
+def report_error(error):
+    # Avoid dumping command arguments, configuration or credentials on failure.
+    if isinstance(error,subprocess.CalledProcessError):
+        message=f'{error.cmd[0]} failed (exit {error.returncode}). Check the output above.'
+    elif isinstance(error,subprocess.TimeoutExpired):
+        message=f'{error.cmd[0]} timed out. Check connectivity and try again.'
+    else:
+        message=str(error)
+    print('     '+color('91','✗')+'  '+message,file=sys.stderr)
+
+
 def main(action):
     if os.getuid()!=0:
         raise SystemExit('Run with sudo')
     os.chdir(ROOT)
+    if action=='menu':
+        if not interactive():
+            raise SystemExit('Open a terminal for the menu or use sudo zhivar status.')
+        if not Path('.env').exists():
+            raise SystemExit('Finish setup with sudo bash install-zhivar.sh first.')
+        return menu()
     with open('operation.lock','w') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         if action=='install':
+            step(3,'Domain and owner')
             configure()
+            step(4,'Applications')
             update(install=True)
+            step(5,'Telegram · optional')
             if confirm('Configure a Telegram proxy now?'):
                 try:
                     proxy()
                 except SystemExit as error:
-                    print(error)
+                    warn(str(error))
                     print('Retry with sudo zhivar proxy && sudo zhivar telegram')
                     return
             if confirm('Link Telegram now?'):
                 try:
                     telegram()
                 except subprocess.CalledProcessError:
-                    print('Telegram setup did not finish. Retry with sudo zhivar telegram')
+                    warn('Telegram setup did not finish. Retry with sudo zhivar telegram')
         elif action=='update':
             update()
         elif action=='retry':
@@ -428,15 +583,26 @@ def main(action):
             rollback()
         elif action=='restart':
             compose('restart')
-        elif action=='status':
-            compose('ps')
+        elif action in ('status','summary'):
+            if action=='summary':
+                compose('ps','--all','--format','table {{.Service}}\t{{.Status}}')
+                print('Release:',settings()['RELEASE'])
+            else:
+                compose('ps')
             if Path('upstream.txt').exists():
                 print('HTTPS proxy upstream:',Path('upstream.txt').read_text().strip())
         elif action in ('pause','resume'):
             run('systemctl','disable' if action=='pause' else 'enable','--now','zhivar-update.timer')
         else:
-            print('status | update | retry | pause | resume | backup | rollback | restart | telegram | proxy | proxy-test')
+            print('menu | status | update | retry | pause | resume | backup | rollback | restart | telegram | proxy | proxy-test')
 
 
 if __name__=='__main__':
-    main(sys.argv[1] if len(sys.argv)>1 else 'status')
+    try:
+        main(sys.argv[1] if len(sys.argv)>1 else ('menu' if interactive() else 'status'))
+    except (KeyboardInterrupt,EOFError):
+        print('\n  Cancelled.',file=sys.stderr)
+        sys.exit(130)
+    except (subprocess.SubprocessError,OSError) as error:
+        report_error(error)
+        sys.exit(1)
